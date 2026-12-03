@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## 2.7.1 - 2026-12-03
 
 **Upgrading a running server:** run the normal deploy. One new migration, `20261125100000_add_change_log_table_id_index`, adds one index and touches no rows (on a large `change_log` table the index takes a moment to build). New optional setting `SYSTEM_EVENT_RETENTION_DAYS` (default 90, 0 = off).
+
+### Security
+- **Dependency fixes for the GitHub Actions audit.** `react-router-dom` 7.18.4 to 7.18.7 (denial of service and prototype pollution in `react-router`) and `ws` 8.22.0 to 8.23.1 (memory exhaustion from unbounded pong replies). `npm audit --omit=dev --audit-level=high` now reports no vulnerabilities.
 
 ### Changed
 - **Change Log is faster.** A new index serves the per-table lists, counts stop at 10,000 (shown as "10,000+"), and numbered paging stops there too. Narrow the filters or use the CSV export to reach older rows.
