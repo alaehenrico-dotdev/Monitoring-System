@@ -834,8 +834,11 @@
 }
 
 /* App-wide default background: the page color with the Glossy Black Ala Eh!
-   emblem (master: client/design/glossy-black-emblem-master.png, not shipped) as a large, centered, fixed
-   watermark. It is a pseudo-element behind everything (the cards, tables and
+   emblem (master: client/design/glossy-black-emblem-master.png, not shipped) as an oversized, fixed
+   watermark - the same treatment as the sign-in screen (.ae-auth::after): bigger than the
+   window, tilted, and pushed off the left edge, so it is never seen whole and reads as texture
+   rather than as a picture in the middle of the page. A fixed layer larger than the window adds
+   no scrollbars. It is a pseudo-element behind everything (the cards, tables and
    inputs are opaque and simply cover it, so it only shows in the gaps between
    them and through the glass header/nav drawer) - it never affects layout or
    clicks.
@@ -845,12 +848,13 @@
    and an ink one for light mode. The watermark is then a plain image at low
    opacity. (It used mix-blend-mode and a filter instead, but a blend layer under
    the header's backdrop-filter glass left a hard, flickering seam across the
-   header in Chromium.) The opacity is tuned per theme. */
+   header in Chromium.) The opacity is tuned per theme (--ae-watermark-opacity); the
+   oversized emblem covers far more of the page than the old centered one, so it is drawn at a
+   fraction of that value to stay as quiet. */
 .app-shell {
   position: relative;
   background: var(--ae-bg);
   --ae-watermark-opacity: 0.3;
-  --ae-watermark-size: min(78vmin, 760px);
 }
 :root[data-theme="dark"] .app-shell {
   --ae-watermark-opacity: 0.5;
@@ -858,11 +862,23 @@
 .app-shell::before {
   content: "";
   position: fixed;
-  inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: url("../assets/emblem-wm-ink.webp") center / var(--ae-watermark-size) no-repeat;
-  opacity: var(--ae-watermark-opacity);
+  width: 135vmax;
+  height: 135vmax;
+  left: -38vmax;
+  top: 50%;
+  transform: translateY(-50%) rotate(-12deg);
+  background: url("../assets/emblem-wm-ink.webp") center / contain no-repeat;
+  opacity: calc(var(--ae-watermark-opacity) * 0.3);
+}
+@media (max-width: 899px) {
+  .app-shell::before {
+    width: 150vmax;
+    height: 150vmax;
+    left: -50vmax;
+    top: 70%;
+  }
 }
 :root[data-theme="dark"] .app-shell::before {
   background-image: url("../assets/emblem-wm-white.webp");

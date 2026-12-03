@@ -1696,24 +1696,29 @@
   text-align: center;
   color: #e5e5e5;
 }
-.ae-auth-wordmark {
-  margin: 8px 0 2px;
-  font-size: calc(26px * var(--ae-fs, 1));
-  font-weight: 800;
+/* The title block: the wordmark as the hero, the system name close under it. Centered over the
+   form on a phone. On a wide screen the block is centered in the brand panel (the space beside the
+   form) with its lines left-aligned inside it. */
+.ae-auth-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
-.ae-auth-system {
+.ae-auth-wordmark {
   margin: 0;
-  font-size: calc(12.5px * var(--ae-fs, 1));
-  letter-spacing: 0.4px;
-  opacity: 0.8;
+  font-size: calc(56px * var(--ae-fs, 1));
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+  text-shadow: 0 0 40px rgba(245, 192, 0, 0.25), 0 4px 18px rgba(0, 0, 0, 0.45);
 }
 .ae-auth-pitch {
   display: none;
-  margin: 20px 0 0;
-  max-width: 28ch;
-  font-size: calc(18px * var(--ae-fs, 1));
+  margin: 8px 0 0;
+  max-width: 24ch;
+  font-size: calc(20px * var(--ae-fs, 1));
   line-height: 1.4;
-  opacity: 0.95;
+  opacity: 0.9;
 }
 .ae-auth-main {
   display: flex;
@@ -1730,11 +1735,21 @@
     padding: 48px;
     border-right: 1px solid rgba(255, 255, 255, 0.08);
   }
+  /* The block itself stays centered in the panel; its lines start on one left edge. */
+  .ae-auth-title {
+    align-items: flex-start;
+    text-align: left;
+  }
   .ae-auth-wordmark {
-    font-size: calc(40px * var(--ae-fs, 1));
+    font-size: calc(clamp(84px, 8.5vw, 150px) * var(--ae-fs, 1));
   }
   .ae-auth-pitch {
     display: block;
+    /* Tucked close under the wordmark, starting on its left edge (the big letters have a little
+       side bearing, hence the small nudge). */
+    margin-top: -6px;
+    padding-left: 0.2em;
+    max-width: 32ch;
   }
   .ae-auth-main {
     padding: 48px 32px;
@@ -2170,7 +2185,10 @@
     0 2px 4px rgba(0, 0, 0, 0.18),
     0 14px 28px rgba(0, 0, 0, 0.28),
     0 36px 80px rgba(0, 0, 0, 0.42),
-    0 0 44px -6px rgba(245, 192, 0, 0.22) !important;
+    /* The gold light: two wide, faint layers rather than one tight ring, so it fades out
+       gradually with no visible edge, slightly stronger above the card than below it. */
+    0 -24px 90px -20px rgba(245, 192, 0, 0.12),
+    0 0 180px -40px rgba(245, 192, 0, 0.1) !important;
   animation: ae-auth-float 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 :root:root:root[data-ui] .ae-auth-card .ae-modal-border-sweep {
@@ -2263,6 +2281,43 @@
   }
 }
 
+/* The emblem as an oversized watermark behind everything: bigger than the screen and pushed off
+   the left edge, so it is never seen whole - it reads as texture, not as a second logo. Same
+   transparent copies as the app's watermark (pale in dark mode, ink in light mode). ::after so it
+   paints over the colour pools (::before) and under the brand panel and the card; .ae-auth clips it. */
+.ae-auth {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.ae-auth::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  width: 135vmax;
+  height: 135vmax;
+  left: -38vmax;
+  top: 50%;
+  transform: translateY(-50%) rotate(-12deg);
+  background: url("../assets/emblem-wm-white.webp") center / contain no-repeat;
+  opacity: 0.07;
+}
+:root:root:root[data-ui]:not([data-theme="dark"]) .ae-auth::after {
+  background-image: url("../assets/emblem-wm-ink.webp");
+  opacity: 0.06;
+}
+@media (max-width: 899px) {
+  /* Phone / narrow: the form fills the screen, so the emblem moves down and stays fainter. */
+  .ae-auth::after {
+    width: 150vmax;
+    height: 150vmax;
+    left: -50vmax;
+    top: 70%;
+    opacity: 0.05;
+  }
+}
+
 /* ---- Login screen, light mode ---------------------------------------------------------------
    The whole screen follows the colour mode, not just the card: a warm cream page with the same
    faint gold, red and green light, dark text on the brand block, and (on Classic) a frosted
@@ -2281,13 +2336,15 @@
 }
 :root:root:root[data-ui]:not([data-theme="dark"]) .ae-auth-wordmark {
   color: #b58500 !important;
+  text-shadow: 0 2px 14px rgba(181, 133, 0, 0.18);
 }
 :root:root:root[data-ui]:not([data-theme="dark"]) .ae-auth-card {
   box-shadow:
     0 2px 4px rgba(70, 50, 0, 0.07),
     0 14px 28px rgba(70, 50, 0, 0.11),
     0 30px 70px rgba(70, 50, 0, 0.15),
-    0 0 44px -6px rgba(245, 192, 0, 0.32) !important;
+    0 -24px 90px -20px rgba(245, 192, 0, 0.18),
+    0 0 180px -40px rgba(245, 192, 0, 0.14) !important;
 }
 :root:root:root[data-ui="classic"]:not([data-theme="dark"]) .ae-auth-card {
   --ae-bg: #fffdf6;

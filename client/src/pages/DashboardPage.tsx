@@ -29,6 +29,9 @@ import { Toast } from "../components/Toast";
 import {
   TagIcon,
   BoxIcon,
+  StockStackIcon,
+  WarehouseMarkIcon,
+  BarcodeMarkIcon,
   LayersIcon,
   ReportIcon,
   ChevronRightIcon,
@@ -336,6 +339,7 @@ export function DashboardPage() {
                 <StatCard
                   hero
                   icon={<BoxIcon />}
+                  watermark={<StockStackIcon />}
                   label="Online remaining stock"
                   value={totals.online}
                   to="/total-stocks"
@@ -344,6 +348,7 @@ export function DashboardPage() {
                 <StatCard
                   hero
                   icon={<BoxIcon />}
+                  watermark={<WarehouseMarkIcon />}
                   label="Offline remaining stock"
                   value={totals.offline}
                   to="/total-stocks"
@@ -351,6 +356,7 @@ export function DashboardPage() {
                 />
                 <StatCard
                   icon={<TagIcon />}
+                  watermark={<BarcodeMarkIcon />}
                   label="Active SKUs"
                   value={activeProducts}
                   to={phone ? undefined : "/products"}
@@ -525,6 +531,7 @@ function DeltaBadge({ delta }: { delta: Delta | undefined }) {
 /// hairline as Toolbar's card. With `to` the whole tile is a link.
 function StatCard({
   icon,
+  watermark,
   label,
   value,
   to,
@@ -533,6 +540,8 @@ function StatCard({
 }: {
   hero?: boolean;
   icon: ReactNode;
+  /// A large, faint icon cut off at the card's corner (.ae-dash-stat-wm) - decoration only.
+  watermark?: ReactNode;
   label: string;
   value: number | undefined;
   to?: string;
@@ -545,6 +554,11 @@ function StatCard({
   const className = `ae-dash-stat${hero ? " ae-dash-stat--hero" : ""}${to ? " ae-dash-stat--link" : ""}`;
   const body = (
     <>
+      {watermark && (
+        <span aria-hidden className="ae-dash-stat-wm">
+          {watermark}
+        </span>
+      )}
       <div className="ae-dash-stat-head">
         <div aria-hidden className="ae-dash-stat-icon">
           {icon}

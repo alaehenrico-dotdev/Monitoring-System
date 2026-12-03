@@ -29,6 +29,9 @@ import {
   Lock,
   Moon,
   Package,
+  Boxes,
+  Warehouse,
+  Barcode,
   Play,
   Printer,
   RefreshCw,
@@ -227,6 +230,26 @@ export function TagIcon() {
 
 export function BoxIcon() {
   return <Package {...look(16, 1.4)} />;
+}
+
+/// Dashboard card background marks (.ae-dash-stat-wm): each card's meaning drawn large and faint.
+/// A real pixel size (the mark's box in dashboard.css), so absoluteStrokeWidth can keep the line
+/// at 1.75px; a percentage size gives lucide no number to scale by.
+const markLook = { "aria-hidden": true as const, size: 190, strokeWidth: 1.75, absoluteStrokeWidth: true };
+
+/// Stacked boxes - stock on hand (Online remaining stock).
+export function StockStackIcon() {
+  return <Boxes {...markLook} />;
+}
+
+/// A warehouse - stock kept on site (Offline remaining stock).
+export function WarehouseMarkIcon() {
+  return <Warehouse {...markLook} />;
+}
+
+/// A barcode - one per product (Active SKUs).
+export function BarcodeMarkIcon() {
+  return <Barcode {...markLook} />;
 }
 
 export function LayersIcon() {

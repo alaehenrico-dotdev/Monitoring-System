@@ -1,11 +1,11 @@
 import type { FormEvent, ReactNode } from "react";
-import { LogoMark } from "./LogoMark";
 import { TopBar } from "./TopBar";
 import { colors, fonts } from "../theme";
 
 /// The signed-out chrome shared by the Login page, the forgot-password page and the forced
-/// "choose your own password" screen. On a wide screen it is split: a brand panel (the
-/// animated logo, the wordmark, a one-line pitch) beside the form. On a phone it collapses to
+/// "choose your own password" screen. On a wide screen it is split: a brand panel (a large
+/// wordmark, the system name under it - the emblem is the page's background watermark)
+/// beside the form. On a phone it collapses to
 /// a compact brand header over the form. The clock / theme toggle sit in the corner (these
 /// screens have no page toolbar to carry them). Layout and theme-preset treatment live in
 /// styles/toolbar-alignment.css (.ae-auth*), so each preset can restyle them.
@@ -15,14 +15,12 @@ export function AuthShell({ children }: { children: ReactNode }) {
       <TopBar />
       <div className="ae-auth" style={{ fontFamily: fonts.body }}>
         <aside className="ae-auth-brand">
-          <div className="ae-auth-logo">
-            <LogoMark size={104} />
+          <div className="ae-auth-title">
+            <h1 className="ae-auth-wordmark" style={{ fontFamily: fonts.wordmark, color: colors.yellow }}>
+              Ala Eh!
+            </h1>
+            <p className="ae-auth-pitch">Stock Monitoring System</p>
           </div>
-          <h1 className="ae-auth-wordmark" style={{ fontFamily: fonts.wordmark, color: colors.yellow }}>
-            Ala Eh!
-          </h1>
-          <p className="ae-auth-system">Online &amp; Offline Stocks Monitoring System</p>
-          <p className="ae-auth-pitch">Online and offline stock, per shift, audited.</p>
         </aside>
         <main className="ae-auth-main">{children}</main>
       </div>

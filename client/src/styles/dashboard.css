@@ -317,6 +317,44 @@
     0 8px 20px rgba(12, 12, 12, 0.1);
   transform: translateY(-1px);
 }
+/* A card's background mark: its meaning drawn large, faint and tilted, cut off at the right edge
+   (the card clips it) - the same treatment as the page's emblem watermark. Decoration only: under
+   the content, no pointer events, hidden from screen readers. */
+.ae-dash-stat-wm {
+  position: absolute;
+  right: -34px;
+  top: 50%;
+  width: 190px;
+  height: 190px;
+  transform: translateY(-46%) rotate(-12deg);
+  color: #b58500;
+  opacity: 0.14;
+  pointer-events: none;
+  transition:
+    transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.4s ease;
+}
+.ae-dash-stat-wm svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+:root[data-theme="dark"] .ae-dash-stat-wm {
+  color: #f5c000;
+  opacity: 0.08;
+}
+.ae-dash-stat > :not(.ae-dash-stat-wm) {
+  position: relative;
+}
+.ae-dash-stat:hover .ae-dash-stat-wm {
+  transform: translateY(-46%) translateX(-6px) rotate(-9deg);
+  opacity: 0.13;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ae-dash-stat-wm {
+    transition: none;
+  }
+}
 /* Icon badge - the small rounded chip each stat card leads with, CRM-tile
    style, tinted brand gold (or danger red for the alert variant). */
 .ae-dash-stat-head {
@@ -938,7 +976,8 @@
      report ->"), and with a narrow gap it ran straight into the next panel's
      heading and read as one line. */
   gap: 8px 22px;
-  margin: 8px 0 0;
+  /* Bottom space so the next section's heading (Recent Activity) does not sit on the last card. */
+  margin: 8px 0 24px;
   flex-shrink: 0;
 }
 @media (min-width: 1280px) {
