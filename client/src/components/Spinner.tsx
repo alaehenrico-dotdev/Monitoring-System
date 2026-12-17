@@ -2,17 +2,13 @@ import type { CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { colors } from "../theme";
 
-/// The transparent-background Ala Eh! logo, used exactly as supplied (also the
-/// poster frame of LogoMark's video, so it is usually already cached).
-const LOGO_SRC = "/alaeh-logo-3d-poster.png";
-
 const SIZES = { sm: 18, md: 28, lg: 44, xl: 72, xxl: 128 } as const;
 
-/// The app's loading indicator: the logo, unmodified, with a gold arc orbiting
-/// just outside it (the animation lives in index.css, .ae-logo-orbit). Stands
-/// in for a plain spinner everywhere something is waiting. `color` tints the
-/// arc (e.g. red inside a danger button); the logo never changes. Honors
-/// prefers-reduced-motion with a static arc.
+/// The app's loading indicator: a glowing gold ring with a bright head sweeping
+/// round it and a small rising-trend arrow in the middle (styles in feedback.css,
+/// .ae-gs). Stands in for a plain spinner everywhere something is waiting. `color`
+/// tints it (e.g. red inside a danger button). The header seal's own beam
+/// (ActivityBeam) is separate and unchanged. Honors prefers-reduced-motion.
 export function Spinner({
   size = "md",
   color = colors.yellow,
@@ -23,20 +19,18 @@ export function Spinner({
   const px = typeof size === "number" ? size : SIZES[size];
   const style = { width: px, height: px, "--lp": `${px}px`, "--ring": color } as CSSProperties;
   return (
-    <span aria-hidden className="ae-logo-pulse" style={style}>
-      <span className="ae-logo-orbit">
-        <span className="ae-logo-orbit-arc" />
-        <span className="ae-logo-orbit-dot" />
+    <span aria-hidden className="ae-gs" style={style}>
+      <span className="ae-gs-ring" />
+      <span className="ae-gs-spin">
+        <span className="ae-gs-arc" />
+        <span className="ae-gs-dot" />
       </span>
-      <img
-        className="ae-logo-pulse-img"
-        src={LOGO_SRC}
-        alt=""
-        width={px}
-        height={px}
-        decoding="async"
-        draggable={false}
-      />
+      {px >= 24 && (
+        <svg className="ae-gs-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 17l6-6 4 4 7-8" />
+          <path d="M15 7h5v5" />
+        </svg>
+      )}
     </span>
   );
 }
