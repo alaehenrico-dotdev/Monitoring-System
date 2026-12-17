@@ -18,7 +18,7 @@ export function AiNotice({ note, onRetry, busy }: { note: AiFallback; onRetry?: 
         margin: "8px 0",
         padding: "8px 10px",
         borderRadius: 4,
-        border: `1px solid ${colors.border}`,
+        border: `0.5px solid ${colors.border}`,
         background: colors.paperAlt,
         color: colors.ink,
         fontSize: "calc(12.5px * var(--ae-fs, 1))",

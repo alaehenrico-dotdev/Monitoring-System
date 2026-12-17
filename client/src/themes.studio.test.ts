@@ -15,7 +15,7 @@ describe("Studio theme stylesheet", () => {
   it("draws the current tab as the sliding bar: gold on three sides, open at the bottom", () => {
     const rule = studio.slice(studio.indexOf(".ae-header-tabs-bar {"));
     const body = rule.slice(0, rule.indexOf("}"));
-    expect(body).toContain("border: 1px solid var(--ae-st-gold)");
+    expect(body).toContain("border: 0.5px solid var(--ae-st-gold)");
     expect(body).toContain("border-bottom: 0");
     expect(body).toContain("bottom: 0");
   });
@@ -53,7 +53,7 @@ describe("Studio page frame", () => {
     const body = rule.slice(0, rule.indexOf("}"));
     expect(body).toContain("position: fixed");
     expect(body).toContain("--ae-head-bottom");
-    expect(body).toContain("border: 1px solid var(--ae-st-gold)");
+    expect(body).toContain("border: 0.5px solid var(--ae-st-gold)");
     expect(body).toContain("border-radius: 0 0 4px 4px");
   });
 

@@ -82,6 +82,21 @@ async function assertShiftModeAllows(entryDate: Date, shift: Shift, scope: "entr
   }
 }
 
+/// Read-only: why an entry into this period would be refused for reasons that apply to both pages
+/// at once (a closed month, or the whole-day shift rules), or null when neither applies. The same
+/// two checks assertPeriodOpen makes, reported instead of thrown, so a page can say so before
+/// anyone types.
+export async function periodClosedReason(entryDate: Date, shift: Shift, db: Db = prisma): Promise<string | null> {
+  try {
+    await assertShiftModeAllows(entryDate, shift, "entry", db);
+    await assertMonthOpen(entryDate, db);
+    return null;
+  } catch (e) {
+    if (e instanceof HttpError) return e.message;
+    throw e;
+  }
+}
+
 /// Refuses a write into a closed day. The message names the way out so an
 /// encoder who hits it knows what to ask for.
 ///

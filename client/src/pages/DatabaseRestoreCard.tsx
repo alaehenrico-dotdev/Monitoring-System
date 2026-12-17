@@ -290,7 +290,7 @@ export function DatabaseRestoreCard() {
             padding: "8px 10px",
             borderRadius: 4,
             fontSize: "calc(12.5px * var(--ae-fs, 1))",
-            border: `1px solid ${check.state === "done" && check.report.ok ? colors.border : colors.danger}`,
+            border: `0.5px solid ${check.state === "done" && check.report.ok ? colors.border : colors.danger}`,
             color: colors.ink,
           }}
         >

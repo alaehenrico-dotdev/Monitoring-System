@@ -179,7 +179,7 @@ export function VersionHistoryPanel({
         onClick={(e) => e.stopPropagation()}
         style={{ background: colors.paper, color: colors.ink, display: "flex", flexDirection: "column", width: "min(1100px, 100%)", height: "100%", boxShadow: "-8px 0 24px rgba(0,0,0,0.25)" }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px", borderBottom: `1px solid ${colors.border}` }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px", borderBottom: `0.5px solid ${colors.border}` }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <strong>Version history</strong>
             <div style={{ color: colors.subtleInk, fontSize: "calc(13px * var(--ae-fs, 1))" }}>
@@ -254,9 +254,9 @@ export function VersionHistoryPanel({
           </div>
 
           {/* The list: versions, and publishes on the Manual Count sheet. */}
-          <aside className="ae-vh-scroll" style={{ flex: "0 0 320px", maxWidth: "100%", borderLeft: `1px solid ${colors.border}`, overflow: "auto", background: colors.surface }}>
+          <aside className="ae-vh-scroll" style={{ flex: "0 0 320px", maxWidth: "100%", borderLeft: `0.5px solid ${colors.border}`, overflow: "auto", background: colors.surface }}>
             {sheet === "manual" && (
-              <div role="tablist" style={{ display: "flex", borderBottom: `1px solid ${colors.border}` }}>
+              <div role="tablist" style={{ display: "flex", borderBottom: `0.5px solid ${colors.border}` }}>
                 {(["versions", "publishes"] as const).map((t) => (
                   <button
                     key={t}
@@ -328,7 +328,7 @@ export function VersionHistoryPanel({
 }
 
 function cell(head = false): React.CSSProperties {
-  return { padding: "4px 8px", border: `1px solid ${colors.border}`, textAlign: "left", whiteSpace: "nowrap", ...(head ? { background: colors.paperAlt, position: "sticky", top: 0 } : {}) };
+  return { padding: "4px 8px", border: `0.5px solid ${colors.border}`, textAlign: "left", whiteSpace: "nowrap", ...(head ? { background: colors.paperAlt, position: "sticky", top: 0 } : {}) };
 }
 
 function Empty({ text }: { text: string }) {
@@ -341,7 +341,7 @@ function Entry({ title, lines, active, onSelect }: { title: string; lines: strin
       type="button"
       onClick={onSelect}
       aria-current={active}
-      style={{ display: "block", width: "100%", textAlign: "left", padding: "10px 16px", background: active ? colors.paperAlt : "none", border: 0, borderBottom: `1px solid ${colors.border}`, borderLeft: active ? `3px solid ${colors.gold}` : "3px solid transparent", color: colors.ink, cursor: "pointer" }}
+      style={{ display: "block", width: "100%", textAlign: "left", padding: "10px 16px", background: active ? colors.paperAlt : "none", border: 0, borderBottom: `0.5px solid ${colors.border}`, borderLeft: active ? `3px solid ${colors.gold}` : "3px solid transparent", color: colors.ink, cursor: "pointer" }}
     >
       <div style={{ fontWeight: 600 }}>{title}</div>
       {lines.map((l) => (

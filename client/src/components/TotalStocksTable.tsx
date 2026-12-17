@@ -258,7 +258,7 @@ export function TotalStocksTable({
                             style={{
                               marginLeft: 8,
                               padding: "1px 7px",
-                              border: `1px solid ${colors.danger}`,
+                              border: `0.5px solid ${colors.danger}`,
                               borderRadius: 4,
                               fontSize: 10.5,
                               fontWeight: 700,

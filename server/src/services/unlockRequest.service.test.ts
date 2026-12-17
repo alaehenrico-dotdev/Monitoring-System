@@ -7,7 +7,7 @@ const prismaMock = vi.hoisted(() => ({
   unlockRequest: { findFirst: vi.fn(), create: vi.fn() },
 }));
 vi.mock("../lib/prisma", () => ({ prisma: prismaMock }));
-vi.mock("../lib/realtime", () => ({ broadcastRealtimeEvent: vi.fn() }));
+vi.mock("../lib/realtime", () => ({ broadcastRealtimeEvent: vi.fn(), SCOPES: new Proxy({}, { get: () => [] }) }));
 const logSystemEvent = vi.hoisted(() => vi.fn());
 vi.mock("./changeLog.service", () => ({ logSystemEvent }));
 const findUnfinishedEarlierPeriod = vi.hoisted(() => vi.fn());

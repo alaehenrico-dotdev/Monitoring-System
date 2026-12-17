@@ -4,7 +4,7 @@ import { HttpError } from "../utils/HttpError";
 import { toDateOnlyString } from "../utils/date";
 import { toNum } from "../utils/stockMath";
 import { MAX_EXTRAS_PER_COLUMN } from "../utils/stockExtras";
-import { broadcastRealtimeEvent } from "../lib/realtime";
+import { broadcastRealtimeEvent, SCOPES } from "../lib/realtime";
 import { dailyOnlineStockRepository } from "../repositories/dailyOnlineStockRepository";
 import { dailyOfflineStockRepository } from "../repositories/dailyOfflineStockRepository";
 import { dailyStockExtraRepository } from "../repositories/dailyStockExtraRepository";
@@ -183,7 +183,7 @@ export async function releasePendingRelease(
     await recordChange({ tableName: PENDING_RELEASES_TABLE, recordId: id, action: "UPDATE", changedById: userId, oldValue: item, newValue: updated }, tx);
     return updated;
   });
-  broadcastRealtimeEvent();
+  broadcastRealtimeEvent(SCOPES.awaitingRelease);
   return result;
 }
 

@@ -315,7 +315,7 @@ function LocationTrace({
 }
 
 const sectionStyle = {
-  border: `1px solid ${colors.border}`,
+  border: `0.5px solid ${colors.border}`,
   borderRadius: 4,
   padding: "10px 12px",
   marginBottom: 12,
@@ -328,20 +328,20 @@ const itemStyle = {
   gap: 10,
   padding: "5px 0",
   fontSize: "calc(12.5px * var(--ae-fs, 1))",
-  borderBottom: `1px solid ${colors.border}`,
+  borderBottom: `0.5px solid ${colors.border}`,
 } as const;
 const explainBoxStyle = {
   marginTop: 8,
   padding: "8px 10px",
   borderRadius: 4,
-  border: `1px solid ${colors.border}`,
+  border: `0.5px solid ${colors.border}`,
   background: colors.paperAlt,
 } as const;
 const tagStyle = {
   marginLeft: 8,
   padding: "1px 7px",
   borderRadius: 999,
-  border: `1px solid ${colors.border}`,
+  border: `0.5px solid ${colors.border}`,
   background: colors.paperAlt,
   color: colors.warningText,
   fontSize: "calc(11px * var(--ae-fs, 1))",

@@ -254,7 +254,7 @@ export function OrderTemplateReview({
           padding: 0,
           maxHeight: "calc(var(--ae-vh) * 0.5)",
           overflowY: "auto",
-          border: `1px solid ${colors.border}`,
+          border: `0.5px solid ${colors.border}`,
           borderRadius: 4,
         }}
       >
@@ -282,7 +282,7 @@ export function OrderTemplateReview({
                     letterSpacing: "0.04em",
                     textTransform: "uppercase",
                     background: colors.paperAlt,
-                    borderBottom: `1px solid ${colors.border}`,
+                    borderBottom: `0.5px solid ${colors.border}`,
                   }}
                 >
                   {item.category}
@@ -295,7 +295,7 @@ export function OrderTemplateReview({
                   flexWrap: "wrap",
                   gap: 8,
                   padding: "5px 8px",
-                  borderBottom: `1px solid ${colors.border}`,
+                  borderBottom: `0.5px solid ${colors.border}`,
                 }}
               >
                 <span style={{ width: 28, textAlign: "right", fontSize: "calc(12px * var(--ae-fs, 1))", color: colors.subtleInk }}>{i + 1}</span>

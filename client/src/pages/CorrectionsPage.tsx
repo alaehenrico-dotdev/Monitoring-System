@@ -122,7 +122,7 @@ export function CorrectionsPage() {
         ) : (
           <div className="ae-panel">
             {rows.map((c) => (
-              <div key={c.id} style={{ padding: "12px 16px", borderBottom: `1px solid ${colors.border}`, fontSize: "calc(13px * var(--ae-fs, 1))", color: colors.ink }}>
+              <div key={c.id} style={{ padding: "12px 16px", borderBottom: `0.5px solid ${colors.border}`, fontSize: "calc(13px * var(--ae-fs, 1))", color: colors.ink }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                   <span className={`ae-dash-chip ae-dash-chip--${TONE[c.status]}`}>{c.status.toLowerCase()}</span>
                   <strong>

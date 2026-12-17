@@ -14,6 +14,14 @@ import { formatRelativeTime } from "../utils/dateFormat";
 
 const MIN_LENGTH = 10;
 
+const ROLE_LABEL: Partial<Record<AccountSummary["role"], string>> = {
+  SUPERVISOR_ADMIN: "Admin",
+  AUDITOR: "Auditor",
+  PRODUCTION: "Production",
+  RECEIVING: "Receiving",
+  DELIVERY_OUT: "Delivery Out",
+};
+
 /// Admin-only (it lives on the Settings page, and the server requires
 /// SUPERVISOR_ADMIN): the one place a password can be changed. Replaces the
 /// generated password an account was handed out with.
@@ -69,7 +77,7 @@ export function UserPasswordsPage() {
                 <div className="ae-account-meta">
                   <span>{a.username}</span>
                   <span className="ae-account-role">
-                    {a.role === "SUPERVISOR_ADMIN" ? "Admin" : a.role === "AUDITOR" ? "Auditor" : "Encoder"}
+                    {ROLE_LABEL[a.role] ?? "Encoder"}
                   </span>
                   {!a.isActive && (
                     <span className="ae-account-role ae-account-role--off">

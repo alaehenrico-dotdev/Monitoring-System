@@ -5,7 +5,7 @@ const prismaMock = vi.hoisted(() => ({
 }));
 vi.mock("../lib/prisma", () => ({ prisma: prismaMock }));
 vi.mock("./changeLog.service", () => ({ logSystemEvent: vi.fn() }));
-vi.mock("../lib/realtime", () => ({ broadcastRealtimeEvent: vi.fn() }));
+vi.mock("../lib/realtime", () => ({ broadcastRealtimeEvent: vi.fn(), SCOPES: new Proxy({}, { get: () => [] }) }));
 
 import { invalidateAll } from "../lib/cache";
 import { broadcastRealtimeEvent } from "../lib/realtime";

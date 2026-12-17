@@ -244,7 +244,7 @@
   white-space: nowrap;
   color: var(--ae-text-muted);
   background: var(--ae-bg-alt);
-  border: 1px solid var(--ae-border);
+  border: 0.5px solid var(--ae-border);
   border-radius: 999px;
 }
 
@@ -430,7 +430,7 @@
   padding: 12px 32px 12px 12px;
   background: var(--ae-surface);
   color: var(--ae-text);
-  border: 1px solid var(--ae-border);
+  border: 0.5px solid var(--ae-border);
   /* Slightly softer than the 6px dialogs: a toast is a floating pill over the
      page, not a panel docked into it. */
   border-radius: 4px;
@@ -481,7 +481,7 @@
   width: 32px;
   height: 32px;
   flex-shrink: 0;
-  border: 1px solid transparent;
+  border: 0.5px solid transparent;
   border-radius: 4px;
 }
 .ae-toast-message {
@@ -501,7 +501,7 @@
   white-space: nowrap;
   color: var(--ae-text);
   background: var(--ae-bg-alt);
-  border: 1px solid var(--ae-border);
+  border: 0.5px solid var(--ae-border);
   border-radius: 8px;
   cursor: pointer;
 }
@@ -839,7 +839,7 @@
    tiled every 320px - the gradient starts and ends on blue, so the slide loops without a seam.
    Soft while idle, full strength while typing. */
 .ae-quickjump--ai .ae-quickjump-input {
-  border-bottom: 1px solid transparent;
+  border-bottom: 0.5px solid transparent;
   background-image: linear-gradient(
     90deg,
     rgba(66, 133, 244, 0.55),
@@ -881,7 +881,7 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: #8f8f8f;
-  border-bottom: 1px solid #2f2f2f;
+  border-bottom: 0.5px solid #2f2f2f;
 }
 .ae-qj-chat-actions {
   display: inline-flex;
@@ -956,7 +956,7 @@
   font-size: calc(11px * var(--ae-fs, 1));
   line-height: 1.4;
   color: #8f8f8f;
-  border-top: 1px solid #2f2f2f;
+  border-top: 0.5px solid #2f2f2f;
 }
 
 /* While the AI is thinking: the underline runs at full strength and flows faster. Under it sits a
@@ -1340,7 +1340,7 @@
 .ae-account-role {
   padding: 1px 8px;
   border-radius: 999px;
-  border: 1px solid var(--ae-glass-divider);
+  border: 0.5px solid var(--ae-glass-divider);
   font-size: calc(10.5px * var(--ae-fs, 1));
   font-weight: 600;
 }
@@ -1380,7 +1380,7 @@
   gap: 6px;
   flex: 0 0 auto;
   margin-left: 6px;
-  border: 1px solid var(--tb-hairline);
+  border: 0.5px solid var(--tb-hairline);
   background: var(--tb-field-bg);
   color: var(--tb-text);
 }
@@ -1423,7 +1423,7 @@
   background: var(--ae-surface-glass);
   -webkit-backdrop-filter: var(--ae-glass-blur);
   backdrop-filter: var(--ae-glass-blur);
-  border: 1px solid var(--ae-border);
+  border: 0.5px solid var(--ae-border);
   border-radius: 4px;
   box-shadow: inset 2px 0 0 var(--ae-lock-accent), var(--ae-lock-shadow);
 }
@@ -1503,7 +1503,7 @@
     .ae-toolbar-publish
   ),
 .ae-toolbar:not(.ae-toolbar--compact) .ae-segment-btn {
-  border: 1px solid var(--tb-hairline);
+  border: 0.5px solid var(--tb-hairline);
   background: var(--tb-field-bg);
   color: var(--tb-text);
 }
@@ -1514,7 +1514,7 @@
   .ae-btn.ae-toolbar-collapse-btn:hover:not(:disabled),
 .ae-toolbar:not(.ae-toolbar--compact)
   .ae-btn.ae-toolbar-collapse-btn:active:not(:disabled) {
-  border: 1px solid var(--tb-hairline) !important;
+  border: 0.5px solid var(--tb-hairline) !important;
   background: var(--tb-field-bg);
 }
 
@@ -1733,7 +1733,7 @@
   }
   .ae-auth-brand {
     padding: 48px;
-    border-right: 1px solid rgba(255, 255, 255, 0.08);
+    border-right: 0.5px solid rgba(255, 255, 255, 0.08);
   }
   /* The block itself stays centered in the panel; its lines start on one left edge. */
   .ae-auth-title {
@@ -1835,7 +1835,7 @@
   margin: 0 0 12px;
   padding: 8px 8px;
   border-radius: 4px;
-  border: 1px solid currentColor;
+  border: 0.5px solid currentColor;
   background: var(--ae-danger-bg);
   color: var(--ae-danger-text);
   font-size: calc(13px * var(--ae-fs, 1));
@@ -1848,7 +1848,7 @@
   margin: 0 0 12px;
   padding: 8px 8px;
   border-radius: 4px;
-  border: 1px solid currentColor;
+  border: 0.5px solid currentColor;
   background: var(--ae-warning-bg);
   color: var(--ae-warning-text);
   font-size: calc(13px * var(--ae-fs, 1));
@@ -1936,7 +1936,7 @@
   background:
     linear-gradient(145deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.02) 45%, rgba(245, 192, 0, 0.1) 100%),
     rgba(10, 10, 10, 0.84);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
   border-radius: 4px;
   box-shadow:
     0 20px 50px rgba(0, 0, 0, 0.6),
@@ -2096,7 +2096,7 @@
   padding: 6px 14px 6px 12px;
   color: var(--ae-text);
   background: var(--ae-surface);
-  border: 1px solid var(--ae-border);
+  border: 0.5px solid var(--ae-border);
   border-radius: 999px;
   box-shadow: 0 6px 18px rgba(12, 12, 12, 0.28);
   font: inherit;
@@ -2384,7 +2384,7 @@
     var(--tp-glass);
   -webkit-backdrop-filter: blur(22px) saturate(170%);
   backdrop-filter: blur(22px) saturate(170%);
-  border: 1px solid var(--tp-edge);
+  border: 0.5px solid var(--tp-edge);
   border-radius: 18px;
   box-shadow:
     0 24px 64px rgba(0, 0, 0, 0.35),
@@ -2428,7 +2428,7 @@
 .ae-typing-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--ae-text-muted); }
 .ae-typing-restart {
   padding: 5px 14px; font: inherit; color: var(--ae-text); cursor: pointer;
-  background: var(--tp-key); border: 1px solid var(--tp-edge); border-radius: 999px;
+  background: var(--tp-key); border: 0.5px solid var(--tp-edge); border-radius: 999px;
   transition: background-color 120ms, transform 120ms;
 }
 .ae-typing-restart:hover { background: color-mix(in srgb, var(--ae-text) 16%, transparent); }
@@ -2443,7 +2443,7 @@
   height: 36px; min-width: 0; padding: 0; font: inherit; font-size: 12px; cursor: pointer;
   color: var(--ae-text);
   background: linear-gradient(180deg, color-mix(in srgb, #fff 16%, transparent), transparent), var(--tp-key);
-  border: 1px solid var(--tp-edge); border-bottom-width: 2px; border-radius: 7px;
+  border: 0.5px solid var(--tp-edge); border-bottom-width: 2px; border-radius: 7px;
   transition: background-color 80ms ease-out, transform 80ms ease-out, color 80ms ease-out;
 }
 .ae-kbd-key:hover { background-color: color-mix(in srgb, var(--ae-text) 15%, transparent); }
@@ -2487,7 +2487,7 @@
 .ae-typing-modes { display: flex; gap: 6px; }
 .ae-typing-mode {
   padding: 3px 12px; font: inherit; font-size: 12px; color: var(--ae-text-muted); cursor: pointer;
-  background: transparent; border: 1px solid transparent; border-radius: 999px;
+  background: transparent; border: 0.5px solid transparent; border-radius: 999px;
   transition: background-color 120ms, color 120ms, transform 120ms;
 }
 .ae-typing-mode:hover { color: var(--ae-text); background: var(--tp-key, transparent); }
@@ -2569,7 +2569,7 @@
   padding: 12px;
   color: var(--ae-text);
   background: var(--ae-surface);
-  border: 1px solid var(--ae-border);
+  border: 0.5px solid var(--ae-border);
   border-radius: 14px;
   box-shadow: 0 18px 48px rgba(12, 12, 12, 0.35);
   outline: none;
@@ -2653,7 +2653,7 @@
   font-variant-numeric: tabular-nums;
   color: var(--ae-text);
   background: var(--ae-bg-alt);
-  border: 1px solid var(--ae-border);
+  border: 0.5px solid var(--ae-border);
   cursor: pointer;
   transition: border-color 120ms ease-out, background-color 120ms ease-out, transform 80ms ease-out;
 }
@@ -2689,7 +2689,7 @@
 .ae-calc-history {
   margin-top: 10px;
   padding-top: 8px;
-  border-top: 1px solid var(--ae-border);
+  border-top: 0.5px solid var(--ae-border);
 }
 .ae-calc-history-head {
   display: flex;
@@ -2839,7 +2839,7 @@
   white-space: nowrap;
   color: var(--ae-text-muted);
   background: var(--ae-bg-alt);
-  border: 1px solid var(--ae-border);
+  border: 0.5px solid var(--ae-border);
   cursor: pointer;
 }
 .ae-calc-mkey:hover:not(:disabled) {
@@ -2874,7 +2874,7 @@
   text-align: right;
   color: var(--ae-text);
   background: var(--ae-bg-alt);
-  border: 1px solid var(--ae-border);
+  border: 0.5px solid var(--ae-border);
   border-radius: 4px;
 }
 /* The tape (adding-machine list). */
@@ -2936,7 +2936,7 @@
   gap: 8px;
   margin-top: 4px;
   padding: 6px 4px 2px;
-  border-top: 1px solid var(--ae-border);
+  border-top: 0.5px solid var(--ae-border);
   font-size: calc(13px * var(--ae-fs, 1));
 }
 .ae-calc-tape-total strong {
@@ -3022,17 +3022,17 @@
 
 /* Desktop-mode gate (components/DesktopModeGate.tsx): full-screen, theme-coloured. */
 .ae-dmg { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; padding: 16px; background: color-mix(in srgb, var(--ae-bg) 70%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
-.ae-dmg-card { width: min(420px, 100%); padding: 22px; color: var(--ae-text); background: var(--ae-surface); border: 1px solid var(--ae-border); border-radius: 16px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35); }
+.ae-dmg-card { width: min(420px, 100%); padding: 22px; color: var(--ae-text); background: var(--ae-surface); border: 0.5px solid var(--ae-border); border-radius: 16px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35); }
 .ae-dmg-card h2 { margin: 0 0 10px; font-size: 18px; }
 .ae-dmg-card p { margin: 0 0 10px; font-size: 14px; line-height: 1.5; }
 .ae-dmg-hint { color: var(--ae-text-muted); font-size: 13px !important; }
-.ae-dmg-input { width: 100%; box-sizing: border-box; padding: 11px 12px; font: inherit; font-size: 16px; color: var(--ae-text); background: var(--ae-bg-alt); border: 1px solid var(--ae-border); border-radius: 10px; }
+.ae-dmg-input { width: 100%; box-sizing: border-box; padding: 11px 12px; font: inherit; font-size: 16px; color: var(--ae-text); background: var(--ae-bg-alt); border: 0.5px solid var(--ae-border); border-radius: 10px; }
 .ae-dmg-error { margin-top: 8px !important; color: var(--ae-danger-text); }
 .ae-dmg-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
 .ae-dmg-primary, .ae-dmg-secondary { min-height: 42px; padding: 0 16px; font: inherit; font-weight: 600; border-radius: 10px; cursor: pointer; }
 .ae-dmg-primary { color: #1a1a1a; background: #f5c000; border: none; }
 .ae-dmg-primary:disabled { opacity: 0.5; cursor: default; }
-.ae-dmg-secondary { color: var(--ae-text); background: transparent; border: 1px solid var(--ae-border); }
+.ae-dmg-secondary { color: var(--ae-text); background: transparent; border: 0.5px solid var(--ae-border); }
 
 /* Paragraph mode: a long passage scrolls inside its box (about five lines tall). */
 .ae-typing-passage { position: relative; max-height: 168px; overflow-y: auto; scrollbar-width: none; scroll-behavior: smooth; }
@@ -3041,7 +3041,7 @@
 
 /* Timer-length chips sit at the end of the mode row. */
 .ae-typing-modes { flex-wrap: wrap; align-items: center; }
-.ae-typing-timer { display: inline-flex; gap: 4px; margin-left: auto; padding-left: 10px; border-left: 1px solid var(--tp-edge, currentColor); }
+.ae-typing-timer { display: inline-flex; gap: 4px; margin-left: auto; padding-left: 10px; border-left: 0.5px solid var(--tp-edge, currentColor); }
 
 /* Results dialog: frosted card over the window when a run ends. */
 .ae-typing-result {
@@ -3053,7 +3053,7 @@
 .ae-typing-result-card {
   width: min(420px, 100%); padding: 20px 22px; text-align: center; color: var(--ae-text);
   background: linear-gradient(145deg, color-mix(in srgb, #fff 20%, transparent), transparent 60%), var(--tp-glass);
-  border: 1px solid var(--tp-edge); border-radius: 16px;
+  border: 0.5px solid var(--tp-edge); border-radius: 16px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35), inset 0 1px 0 color-mix(in srgb, #fff 40%, transparent);
   animation: ae-typing-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.3);
 }

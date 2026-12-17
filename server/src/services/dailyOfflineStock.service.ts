@@ -11,7 +11,7 @@ import { combineSplitRows, WHOLE_DAY_COMBINED } from "../utils/wholeDay";
 import { assertEarlierDaysFinished, assertPeriodOpen } from "./dayLock.service";
 import { holdLockedTransfers, requestHeldTransfers, type HeldTransfer } from "./heldTransfers.service";
 import { isNoopSave } from "../utils/noopSave";
-import { broadcastRealtimeEvent } from "../lib/realtime";
+import { broadcastRealtimeEvent, SCOPES } from "../lib/realtime";
 import { propagateOpeningStock } from "./manualCounts.service";
 import { HttpError } from "../utils/HttpError";
 import {
@@ -228,7 +228,7 @@ export async function saveOfflineEntry(
 ): Promise<DailyOfflineStock & { heldForApproval?: HeldTransfer[] }> {
   if (!db) {
     const saved = await serializableTransaction((tx) => saveOfflineEntry(productId, entryDate, shift, input, userId, tx));
-    broadcastRealtimeEvent();
+    broadcastRealtimeEvent(SCOPES.offline);
     return saved;
   }
 

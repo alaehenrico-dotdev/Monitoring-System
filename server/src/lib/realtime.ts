@@ -19,6 +19,21 @@ import { userRepository } from "../repositories/userRepository";
  * broadcasts.
  */
 const AUTH_TIMEOUT_MS = 5000;
+
+/// Which tabs each kind of change touches (client/src/config/navigation.ts paths).
+/// Every scoped change also touches the admin's Change Log.
+const LOG = "/change-log";
+const STOCK_VIEWS = ["/total-stocks", "/critical-stocks", "/dashboard", "/daily-report", LOG];
+export const SCOPES = {
+  online: ["/online", ...STOCK_VIEWS],
+  offline: ["/offline", ...STOCK_VIEWS],
+  audit: ["/manual-count", "/variance-report", "/variance-ledger", "/total-stocks", "/critical-stocks", LOG],
+  corrections: ["/corrections", "/admin-queue", LOG],
+  adminQueue: ["/admin-queue", LOG],
+  awaitingRelease: ["/awaiting-release", LOG],
+  roleEntry: ["/daily-out", LOG],
+  products: ["/products", ...STOCK_VIEWS],
+} as const;
 const HEARTBEAT_INTERVAL_MS = 30000;
 
 const authenticatedClients = new Set<WebSocket>();
@@ -141,9 +156,12 @@ export function attachRealtime(server: HttpServer): void {
 /// cache over the stock tables, so without this a reset (or any save) left it
 /// showing the previous data for up to a minute while every other card was
 /// already correct.
-export function broadcastRealtimeEvent(): void {
+/// `scopes` names the pages (tab paths) whose data this change touched, so other
+/// people's tab strips can show a "something new" dot on exactly those tabs. A
+/// change with no scopes just refreshes pages quietly, with no dot.
+export function broadcastRealtimeEvent(scopes?: readonly string[]): void {
   invalidatePrefix("days-of-stock:");
-  const message = JSON.stringify({ type: "data-changed", at: new Date().toISOString() });
+  const message = JSON.stringify({ type: "data-changed", at: new Date().toISOString(), ...(scopes?.length ? { scopes } : {}) });
   for (const ws of authenticatedClients) {
     if (ws.readyState === WebSocket.OPEN) ws.send(message);
   }

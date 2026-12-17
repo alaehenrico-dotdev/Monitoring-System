@@ -16,7 +16,7 @@ vi.mock("../repositories/sheetExtraColumnRepository", () => ({ sheetExtraColumnR
 vi.mock("./dailyOnlineStock.service", () => ({ saveOnlineEntry: m.saveOnline }));
 vi.mock("./dailyOfflineStock.service", () => ({ saveOfflineEntry: m.saveOffline }));
 vi.mock("./changeLog.service", () => ({ logSystemEvent: m.logSystemEvent }));
-vi.mock("../lib/realtime", () => ({ broadcastRealtimeEvent: vi.fn() }));
+vi.mock("../lib/realtime", () => ({ broadcastRealtimeEvent: vi.fn(), SCOPES: new Proxy({}, { get: () => [] }) }));
 // The transaction handle: the restore reads what the sheet holds NOW through it.
 const tx = { dailyOnlineStock: { findMany: m.onlineRows }, dailyOfflineStock: { findMany: m.offlineRows } };
 vi.mock("../lib/prisma", () => ({ serializableTransaction: (fn: (t: unknown) => unknown) => fn(tx) }));

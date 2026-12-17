@@ -66,7 +66,7 @@ import {
   formatGridNumber,
   formatPercentOfTotal,
   isUnusualJump,
-  isValidStockValue,
+  resolveCellInput,
   ZERO_DASH,
   sumRounded,
 } from "../utils/gridFormat";
@@ -367,7 +367,11 @@ const DraftCell = memo(function DraftCell({
   // negative (or non-numeric) reading is never valid and the server would
   // refuse it on save anyway. Flagged at the keystroke rather than after a
   // round trip, and the cell refuses to commit while it holds one.
-  const invalid = draft !== undefined && !isValidStockValue(draft);
+  // The cell takes Excel-style entries: "4+2" calculates, and "+2" adds onto
+  // what the cell already holds.
+  const resolved =
+    draft === undefined ? null : resolveCellInput(draft, toNum(raw));
+  const invalid = draft !== undefined && resolved === null;
   // Allowed, but called out: a value an order of magnitude off what was last
   // saved is usually a typo (a stray digit), and occasionally a real
   // restock - so this warns and never blocks.
@@ -375,7 +379,8 @@ const DraftCell = memo(function DraftCell({
     !invalid &&
     draft !== undefined &&
     savedValue !== undefined &&
-    isUnusualJump(toNum(draft), savedValue);
+    resolved !== null &&
+    isUnusualJump(resolved, savedValue);
 
   const historyTitle = useCellHistoryTitle(
     historyTable,
@@ -394,14 +399,15 @@ const DraftCell = memo(function DraftCell({
     // Keep an invalid draft on screen so the encoder sees what they typed
     // and can correct it, rather than silently snapping back to the old
     // value as if the keystrokes never happened.
-    if (!isValidStockValue(draft)) return;
-    const value = toNum(draft);
+    if (resolved === null) return;
+    const value = resolved;
     setDraft(undefined);
     await onCommit(productId, colKey, value);
   }
 
   return (
     <NumberCellInput
+      formula
       data-cell={`${productId}:${colKey}`}
       className={
         [

@@ -110,6 +110,8 @@ backups/
 snapshots/
 # User uploads / restored files, if one is ever staged inside the project.
 uploads/
+# Generated exports (reports hold real stock figures), if a folder of them is ever saved inside the project.
+exports/
 # The app's own Database Backup download is named ala-eh-backup-<date>-<time>.sql (plain
 # .sql when no BACKUP_ENCRYPTION_KEY is set, so nothing above would catch it) or .sql.enc;
 # a restore leaves ala-eh-restore-*.sql in the temp folder.
@@ -137,6 +139,8 @@ caddy_data/
 caddy_config/
 
 # --- Local tooling and test output --------------------------------------------
+# The owner's personal daily accomplishments report (regenerated on request) stays on this machine.
+/DAILY_REPORT.md
 # Claude Code's per-machine folder (settings, skills, agents) is not part of the app.
 .claude/
 # Vite leaves these behind when its config fails to load.

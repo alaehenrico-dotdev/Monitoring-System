@@ -4,6 +4,7 @@ import {
   formatPercentOfTotal,
   isUnusualJump,
   isValidStockValue,
+  resolveCellInput,
   sumRounded,
   ZERO_DASH,
 } from "./gridFormat";
@@ -86,5 +87,26 @@ describe("sumRounded", () => {
     expect(Object.is(sumRounded([0.7, 0.1, -0.8]), 0)).toBe(true);
     expect(sumRounded([])).toBe(0);
     expect(sumRounded([1234.5, 0.25])).toBe(1234.75);
+  });
+});
+
+describe("resolveCellInput", () => {
+  it("takes plain numbers and clears blank to 0", () => {
+    expect(resolveCellInput("7", 3)).toBe(7);
+    expect(resolveCellInput("", 3)).toBe(0);
+  });
+  it("calculates expressions like 4+2", () => {
+    expect(resolveCellInput("4+2", 0)).toBe(6);
+    expect(resolveCellInput("=2*(3+1)", 0)).toBe(8);
+  });
+  it("adds a leading + onto the current cell value", () => {
+    expect(resolveCellInput("+2", 4)).toBe(6);
+    expect(resolveCellInput("+2+3", 4)).toBe(9);
+  });
+  it("rejects junk and negative results", () => {
+    expect(resolveCellInput("abc", 0)).toBeNull();
+    expect(resolveCellInput("4+", 0)).toBeNull();
+    expect(resolveCellInput("2-5", 0)).toBeNull();
+    expect(resolveCellInput("1/0", 0)).toBeNull();
   });
 });

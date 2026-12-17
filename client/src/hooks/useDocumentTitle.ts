@@ -11,6 +11,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/online": "Online Entry",
   "/offline": "Offline Entry",
   "/total-stocks": "Total Stocks",
+  "/critical-stocks": "Critical Stocks",
   "/daily-out": "Daily Out",
   "/daily-out-history": "Daily Out History",
   "/manual-count": "Manual Count",

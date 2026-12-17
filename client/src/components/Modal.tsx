@@ -60,7 +60,7 @@ export function Modal({
           // the dialog lifts off the dimmed page without any coloured edge.
           background:
             "linear-gradient(160deg, var(--ae-surface) 0%, var(--ae-bg-alt) 100%)",
-          border: "1px solid var(--ae-border)",
+          border: "0.5px solid var(--ae-border)",
           color: colors.ink,
           // Same 8px radius as .ae-page-header/.ae-datepicker/.ae-dropdown -
           // overflow: hidden clips the header/body's square corners to it.
@@ -82,7 +82,7 @@ export function Modal({
             alignItems: "center",
             justifyContent: "space-between",
             padding: "14px 18px",
-            borderBottom: `1px solid ${colors.border}`,
+            borderBottom: `0.5px solid ${colors.border}`,
             flexShrink: 0,
           }}
         >

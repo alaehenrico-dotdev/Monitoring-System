@@ -17,7 +17,7 @@
 }
 :root[data-ui="glass"] .ae-day-lock {
   --ae-lock-shadow: 0 4px 14px rgba(90, 60, 0, 0.14);
-  border: 1px solid var(--ae-gl-edge);
+  border: 0.5px solid var(--ae-gl-edge);
   border-radius: 12px;
 }
 :root[data-ui="minimal"] .ae-day-lock {
@@ -106,7 +106,7 @@ button.ae-header-search-btn--labeled.ae-header-search-btn--labeled.ae-header-sea
   box-shadow: inset 0 -0.5px 0 var(--ae-border-strong, var(--ae-border));
 }
 :root:is([data-ui], :not([data-ui])) .ae-table td:not(:last-child) {
-  border-right: 1px solid var(--ae-border-soft);
+  border-right: 0.5px solid var(--ae-border-soft);
 }
 :root:is([data-ui], :not([data-ui])) .ae-table tr.ae-row-subtotal td {
   box-shadow: inset 0 1px 0 var(--ae-border), inset 0 -1px 0 var(--ae-border);
@@ -158,7 +158,7 @@ button.ae-header-search-btn--labeled.ae-header-search-btn--labeled.ae-header-sea
   gap: 10px;
   height: 40px;
   padding: 0 14px 0 12px;
-  border: 1px solid #747775;
+  border: 0.5px solid #747775;
   border-radius: 4px;
   background: #ffffff;
   color: #1f1f1f;
@@ -223,7 +223,7 @@ button.ae-header-search-btn--labeled.ae-header-search-btn--labeled.ae-header-sea
   min-width: 44px;
   min-height: 44px;
   padding: 0;
-  border: 1px solid color-mix(in srgb, var(--ae-glass-accent, #d4a000) 65%, transparent);
+  border: 0.5px solid color-mix(in srgb, var(--ae-glass-accent, #d4a000) 65%, transparent);
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.04)), color-mix(in srgb, var(--ae-surface) 55%, transparent);
   -webkit-backdrop-filter: blur(14px) saturate(160%);
   backdrop-filter: blur(14px) saturate(160%);
@@ -341,7 +341,7 @@ button.ae-header-search-btn--labeled.ae-header-search-btn--labeled.ae-header-sea
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding: 16px 0;
-  border-top: 1px solid var(--ae-border-soft, rgba(128, 128, 128, 0.2));
+  border-top: 0.5px solid var(--ae-border-soft, rgba(128, 128, 128, 0.2));
   min-width: 0;
 }
 .ae-gd-head {
@@ -398,7 +398,7 @@ button.ae-header-search-btn--labeled.ae-header-search-btn--labeled.ae-header-sea
 }
 .ae-gd section[aria-label="Recent activity"] {
   padding-top: 16px;
-  border-top: 1px solid var(--ae-border-soft, rgba(128, 128, 128, 0.2));
+  border-top: 0.5px solid var(--ae-border-soft, rgba(128, 128, 128, 0.2));
 }
 @media (max-width: 480px) {
   .ae-gd {
@@ -420,7 +420,7 @@ button.ae-header-search-btn--labeled.ae-header-search-btn--labeled.ae-header-sea
   justify-content: space-between;
   gap: 12px;
   padding: 10px 0;
-  border-top: 1px solid var(--ae-border-soft, rgba(128, 128, 128, 0.2));
+  border-top: 0.5px solid var(--ae-border-soft, rgba(128, 128, 128, 0.2));
 }
 .ae-gd-act:first-child {
   border-top: 0;

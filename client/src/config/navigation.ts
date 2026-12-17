@@ -16,6 +16,20 @@ const ALL_ROLES: Role[] = ["ENCODER", "SUPERVISOR_ADMIN"];
 /// The auditor's one working page, and where that role lands.
 export const AUDITOR_HOME = "/audit-count";
 
+/// The movement-type roles: each owns one page and, for now, nothing else (the server refuses them
+/// every data route). Their pages are empty shells until each is wired to its column.
+export type MovementRole = "PRODUCTION" | "RECEIVING" | "DELIVERY_OUT";
+
+export const MOVEMENT_ROLE_PAGES: Record<MovementRole, { to: string; label: string; title: string }> = {
+  PRODUCTION: { to: "/production", label: "Production", title: "Production" },
+  RECEIVING: { to: "/receiving", label: "Receiving", title: "Receiving" },
+  DELIVERY_OUT: { to: "/delivery-out", label: "Delivery Out", title: "Delivery Out" },
+};
+
+export function isMovementRole(role: Role | undefined): role is MovementRole {
+  return role === "PRODUCTION" || role === "RECEIVING" || role === "DELIVERY_OUT";
+}
+
 /**
  * Single source of truth for the app's page list and who may open each one -
  * previously inlined in HeaderTabs.tsx, which was fine while the tab strip
@@ -37,6 +51,9 @@ export const navGroups: NavGroup[] = [
       // The auditor's own page (the blind manual count, done on a phone). ALL_ROLES below is the
       // encoder + admin pair: the auditor is deliberately in none of the other lists but Settings.
       { to: AUDITOR_HOME, label: "Count", roles: ["AUDITOR"] },
+      { to: MOVEMENT_ROLE_PAGES.PRODUCTION.to, label: "Production", roles: ["PRODUCTION"] },
+      { to: MOVEMENT_ROLE_PAGES.RECEIVING.to, label: "Receiving", roles: ["RECEIVING"] },
+      { to: MOVEMENT_ROLE_PAGES.DELIVERY_OUT.to, label: "Delivery Out", roles: ["DELIVERY_OUT"] },
       { to: "/dashboard", label: "Dashboard", roles: ["SUPERVISOR_ADMIN"] },
       { to: "/manual-count", label: "Audit", roles: ALL_ROLES },
       { to: "/online", label: "Online Entry", roles: ALL_ROLES },
@@ -44,6 +61,7 @@ export const navGroups: NavGroup[] = [
       { to: "/awaiting-release", label: "Awaiting Release", roles: ALL_ROLES },
       { to: "/total-stocks", label: "Consolidated", roles: ALL_ROLES },
       { to: "/daily-out", label: "Daily Out", roles: ALL_ROLES },
+      { to: "/critical-stocks", label: "Critical Stocks", roles: [...ALL_ROLES, "PRODUCTION"] },
     ],
   },
   {
@@ -80,7 +98,7 @@ export const navGroups: NavGroup[] = [
     heading: "System",
     links: [
       { to: "/products", label: "SKUs", roles: ["SUPERVISOR_ADMIN"] },
-      { to: "/settings", label: "Settings", roles: [...ALL_ROLES, "AUDITOR"] },
+      { to: "/settings", label: "Settings", roles: [...ALL_ROLES, "AUDITOR", "PRODUCTION", "RECEIVING", "DELIVERY_OUT"] },
     ],
   },
 ];
@@ -99,7 +117,7 @@ export function pagesForRole(role: Role | undefined, phone = false): NavLinkDef[
 /// read. Everything else - entry grids, audits, approvals, admin - needs the
 /// desktop layout (a phone browser's "Desktop site" option gets it).
 /// "/audit-count" is the one page that is NOT read-only on a phone: counting is done on one.
-export const PHONE_PAGES = ["/dashboard", "/daily-report", "/total-stocks", "/daily-out", "/change-log", "/settings", AUDITOR_HOME] as const;
+export const PHONE_PAGES = ["/dashboard", "/daily-report", "/total-stocks", "/daily-out", "/change-log", "/settings", AUDITOR_HOME, ...Object.values(MOVEMENT_ROLE_PAGES).map((p) => p.to)] as const;
 
 /// What the phone's bottom bar (components/PhoneBottomNav.tsx) calls each page: six items share
 /// the width of a phone, so each gets one short word. The full name stays the accessible name.
@@ -136,11 +154,13 @@ export function isPhonePage(path: string): boolean {
 /// an auditor (the Daily Report would show them system figures), the Daily Report for everyone else.
 export function phoneHomeFor(role: Role | undefined): string {
   if (role === "AUDITOR") return AUDITOR_HOME;
+  if (isMovementRole(role)) return MOVEMENT_ROLE_PAGES[role].to;
   return role === "SUPERVISOR_ADMIN" ? "/dashboard" : "/daily-report";
 }
 
 /// Where this role lands on a computer ("/").
 export function desktopHomeFor(role: Role | undefined): string {
+  if (isMovementRole(role)) return MOVEMENT_ROLE_PAGES[role].to;
   return role === "AUDITOR" ? AUDITOR_HOME : "/online";
 }
 
@@ -152,5 +172,6 @@ export const GRID_PAGES = ["/online", "/offline", "/total-stocks"] as const;
 /// Where a product result goes when the user isn't already on a grid page.
 export function defaultGridPageFor(role: Role | undefined, phone = false): string {
   if (role === "AUDITOR") return AUDITOR_HOME;
+  if (isMovementRole(role)) return MOVEMENT_ROLE_PAGES[role].to;
   return phone ? "/total-stocks" : "/online";
 }

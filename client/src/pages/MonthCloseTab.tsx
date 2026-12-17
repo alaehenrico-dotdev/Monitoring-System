@@ -22,7 +22,7 @@ const rowStyle: CSSProperties = {
   flexWrap: "wrap",
   gap: 12,
   padding: "10px 16px",
-  borderBottom: `1px solid ${colors.border}`,
+  borderBottom: `0.5px solid ${colors.border}`,
   fontSize: "calc(13px * var(--ae-fs, 1))",
   color: colors.ink,
 };

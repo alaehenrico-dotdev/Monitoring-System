@@ -336,7 +336,7 @@
   align-items: center;
   gap: 3px 8px;
   padding: 6px 8px;
-  border-bottom: 1px solid var(--ae-border);
+  border-bottom: 0.5px solid var(--ae-border);
 }
 :root:root:root[data-phone="true"] .ae-cl-table tr.ae-cl-row > td {
   display: block;
@@ -872,7 +872,7 @@
   align-items: center;
   gap: 2px 10px;
   padding: 7px 0;
-  border-bottom: 1px solid var(--ae-border);
+  border-bottom: 0.5px solid var(--ae-border);
 }
 :root:root:root[data-phone="true"] .ae-bk-table tr.ae-bk-row > td {
   display: block;
@@ -1106,7 +1106,7 @@
   box-sizing: border-box;
   background: var(--ae-surface);
   /* A plain static hairline: no animated ring. */
-  border: 1px solid var(--ae-border);
+  border: 0.5px solid var(--ae-border);
   border-radius: 28px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28), 0 2px 6px rgba(0, 0, 0, 0.18);
 }
@@ -1166,7 +1166,7 @@
   display: flex;
   flex-direction: column;
   background: var(--ae-surface);
-  border: 1px solid var(--ae-border);
+  border: 0.5px solid var(--ae-border);
   border-radius: 14px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
 }
@@ -1309,7 +1309,7 @@
     gap: 12px 20px;
     margin-top: 12px;
     padding-top: 12px;
-    border-top: 1px solid color-mix(in srgb, var(--ae-text) 9%, transparent);
+    border-top: 0.5px solid color-mix(in srgb, var(--ae-text) 9%, transparent);
   }
   :root:root:root[data-phone="true"] .ae-fl-lower > .ae-fl-split {
     margin: 0;

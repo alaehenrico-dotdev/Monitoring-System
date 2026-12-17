@@ -251,7 +251,7 @@ export function Toast({
                 d="M4 4 12 12M12 4 4 12"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth={1.75}
+                strokeWidth={1.25}
                 strokeLinecap="round"
               />
             </svg>
@@ -414,7 +414,7 @@ export function StickyToast({
               className="ae-toast-close"
             >
               <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden focusable="false">
-                <path d="M4 4 12 12M12 4 4 12" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" />
+                <path d="M4 4 12 12M12 4 4 12" fill="none" stroke="currentColor" strokeWidth={1.25} strokeLinecap="round" />
               </svg>
             </button>
           )}

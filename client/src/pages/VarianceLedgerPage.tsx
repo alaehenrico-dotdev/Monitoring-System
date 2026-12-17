@@ -396,7 +396,7 @@ const tagStyle = {
   marginLeft: 8,
   padding: "1px 7px",
   borderRadius: 999,
-  border: `1px solid ${colors.border}`,
+  border: `0.5px solid ${colors.border}`,
   background: colors.paperAlt,
   color: colors.warningText,
   fontSize: "calc(11px * var(--ae-fs, 1))",

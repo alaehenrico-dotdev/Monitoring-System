@@ -299,7 +299,7 @@ function UnmatchedImportRowView({
   const suggestion = bestFuzzyMatch(row.productName, candidates);
   return (
     <div
-      style={{ padding: "8px 0", borderBottom: `1px solid ${colors.border}` }}
+      style={{ padding: "8px 0", borderBottom: `0.5px solid ${colors.border}` }}
     >
       <div style={{ fontSize: "calc(13px * var(--ae-fs, 1))", color: colors.ink }}>
         “{row.productName}”
@@ -354,7 +354,7 @@ function ImportTargetBanner({ label }: { label: string }) {
       style={{
         margin: "14px 0 0",
         padding: "8px 10px",
-        border: `1px solid ${colors.red}`,
+        border: `0.5px solid ${colors.red}`,
         borderRadius: 4,
         background: colors.warningBg,
         fontSize: "calc(13px * var(--ae-fs, 1))",
@@ -1342,7 +1342,7 @@ export const CsvTools = forwardRef<CsvToolsHandle, CsvToolsProps>(
                   margin: "0 0 12px",
                   padding: "10px 12px",
                   borderRadius: 4,
-                  border: `1px solid ${colors.border}`,
+                  border: `0.5px solid ${colors.border}`,
                   fontSize: "calc(12.5px * var(--ae-fs, 1))",
                   color: colors.warningText,
                 }}
@@ -1458,7 +1458,7 @@ export const CsvTools = forwardRef<CsvToolsHandle, CsvToolsProps>(
                   marginTop: 18,
                   padding: "12px 14px",
                   borderRadius: 4,
-                  border: `1px solid ${colors.border}`,
+                  border: `0.5px solid ${colors.border}`,
                   fontSize: "calc(12.5px * var(--ae-fs, 1))",
                 }}
               >
@@ -1683,7 +1683,7 @@ export const CsvTools = forwardRef<CsvToolsHandle, CsvToolsProps>(
                       justifyContent: "space-between",
                       gap: 10,
                       padding: "10px 0",
-                      borderBottom: `1px solid ${colors.border}`,
+                      borderBottom: `0.5px solid ${colors.border}`,
                     }}
                   >
                     <div style={{ minWidth: 0 }}>

@@ -10,7 +10,7 @@
   position: relative;
   display: block;
   padding: 8px;
-  border: 1px solid var(--ae-border);
+  border: 0.5px solid var(--ae-border);
   border-radius: 6px;
   background: var(--ae-surface);
   color: var(--ae-text);
@@ -63,7 +63,7 @@
   font-weight: 700;
   color: #1a1a1a;
   background: #f5c000;
-  border: 1px solid #d4a000;
+  border: 0.5px solid #d4a000;
   border-radius: 6px;
   cursor: pointer;
   animation: ae-change-date-pulse 1.8s ease-in-out infinite;
@@ -93,7 +93,7 @@
   display: block;
   overflow: hidden;
   border-radius: 4px;
-  border: 1px solid var(--ae-border);
+  border: 0.5px solid var(--ae-border);
 }
 
 /* ---- Calm page change ---------------------------------------------------
@@ -327,7 +327,7 @@
 :root:root .ae-mm-csv {
   box-sizing: border-box;
   height: var(--ae-mm-ctl-h);
-  border: 1px solid var(--ae-border);
+  border: 0.5px solid var(--ae-border);
   border-radius: 6px;
   background: transparent;
   box-shadow: none;
@@ -349,7 +349,7 @@
   font-size: calc(12.5px * var(--ae-fs, 1));
 }
 :root:root .ae-mm-view-btn + .ae-mm-view-btn {
-  border-left: 1px solid var(--ae-border);
+  border-left: 0.5px solid var(--ae-border);
 }
 :root:root .ae-mm-view-btn[aria-pressed="true"] {
   background: color-mix(in srgb, var(--ae-text) 14%, transparent);
@@ -468,7 +468,7 @@
   text-align: center;
 }
 .ae-mm-tablewrap .ae-table--grouped-head .ae-mm-subgroup-start {
-  border-left: 1px solid var(--ae-border-soft);
+  border-left: 0.5px solid var(--ae-border-soft);
 }
 .ae-mm-tablewrap {
   flex: 1;
@@ -671,7 +671,7 @@
   left: 0;
   right: 0;
   height: 0;
-  border-top: 1px solid color-mix(in srgb, var(--ae-text) 9%, transparent);
+  border-top: 0.5px solid color-mix(in srgb, var(--ae-text) 9%, transparent);
   pointer-events: none;
 }
 .ae-fl-grid--base {
@@ -771,7 +771,7 @@
 .ae-fl-tip-total {
   margin-top: 4px;
   padding-top: 4px;
-  border-top: 1px solid var(--ae-border);
+  border-top: 0.5px solid var(--ae-border);
 }
 .ae-fl-bar {
   flex: 1 1 0;
@@ -880,7 +880,7 @@
   font-size: calc(12px * var(--ae-fs, 1));
   color: var(--ae-text);
   background: var(--ae-surface);
-  border: 1px solid var(--ae-border);
+  border: 0.5px solid var(--ae-border);
   border-radius: 8px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
   pointer-events: none;
@@ -938,8 +938,8 @@
   top: 0;
   bottom: 0;
   background: color-mix(in srgb, var(--ae-text) 5%, transparent);
-  border-left: 1px dashed color-mix(in srgb, var(--ae-text) 22%, transparent);
-  border-right: 1px dashed color-mix(in srgb, var(--ae-text) 22%, transparent);
+  border-left: 0.5px dashed color-mix(in srgb, var(--ae-text) 22%, transparent);
+  border-right: 0.5px dashed color-mix(in srgb, var(--ae-text) 22%, transparent);
   pointer-events: none;
 }
 .ae-fl-missing {
@@ -1022,7 +1022,7 @@
 .ae-fl-split {
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 1px solid color-mix(in srgb, var(--ae-text) 9%, transparent);
+  border-top: 0.5px solid color-mix(in srgb, var(--ae-text) 9%, transparent);
 }
 .ae-fl-split-title {
   margin: 0 0 8px;
@@ -1146,7 +1146,7 @@
 .ae-startconfirm-date {
   padding: 14px 16px;
   background: var(--ae-bg-alt);
-  border: 1px solid var(--ae-border);
+  border: 0.5px solid var(--ae-border);
   border-radius: 6px;
 }
 .ae-startconfirm-page {
@@ -1194,7 +1194,7 @@
   );
   -webkit-backdrop-filter: var(--ae-glass-blur);
   backdrop-filter: var(--ae-glass-blur);
-  border: 1px solid color-mix(in srgb, var(--ae-text) 20%, transparent);
+  border: 0.5px solid color-mix(in srgb, var(--ae-text) 20%, transparent);
   box-shadow:
     0 8px 22px rgba(0, 0, 0, 0.26),
     inset 0 1px 0 color-mix(in srgb, var(--ae-text) 14%, transparent);

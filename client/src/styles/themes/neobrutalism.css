@@ -52,7 +52,7 @@
   border: 0;
   border-radius: 0;
   box-shadow: 0 4px 0 #0c0c0c;
-  border-bottom: 3px solid #0c0c0c;
+  border-bottom: 1.5px solid #0c0c0c;
 }
 :root[data-ui="brutal"][data-theme="dark"] .ae-page-header {
   box-shadow: 0 4px 0 var(--ae-nb-line);
@@ -80,7 +80,7 @@
   background: var(--ae-surface);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  border-bottom: 3px solid var(--ae-nb-line);
+  border-bottom: 1.5px solid var(--ae-nb-line);
 }
 :root[data-ui="brutal"] .ae-header-tabs-bar,
 :root[data-ui="brutal"] .ae-header-tab::after {
@@ -108,7 +108,7 @@
 :root[data-ui="brutal"] .ae-dash-stat {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  border: 2px solid var(--ae-nb-line);
+  border: 1px solid var(--ae-nb-line);
   border-radius: 0;
   box-shadow: 5px 5px 0 var(--ae-nb-line);
 }
@@ -195,7 +195,7 @@
 
 /* ---- Dialogs: thick frame, hard shadow, gold header ----------------------- */
 :root[data-ui="brutal"] .ae-modal-panel {
-  border: 3px solid var(--ae-nb-line);
+  border: 1.5px solid var(--ae-nb-line);
   border-radius: 0;
   box-shadow: 8px 8px 0 var(--ae-nb-line);
 }
@@ -205,7 +205,7 @@
 :root[data-ui="brutal"] .ae-modal-header {
   background: var(--ae-nb-gold);
   color: #0c0c0c;
-  border-bottom: 3px solid var(--ae-nb-line) !important;
+  border-bottom: 1.5px solid var(--ae-nb-line) !important;
 }
 :root[data-ui="brutal"] .ae-modal-header h3 {
   color: #0c0c0c;
@@ -220,7 +220,7 @@
 /* Entry-start date dialog: a flat gold slab with a thick outline and hard offset shadow. */
 :root[data-ui="brutal"] .ae-startconfirm-date {
   background: var(--ae-nb-gold);
-  border: 3px solid var(--ae-nb-line);
+  border: 1.5px solid var(--ae-nb-line);
   border-radius: 0;
   box-shadow: 5px 5px 0 var(--ae-nb-line);
   color: #0c0c0c;
@@ -244,7 +244,7 @@
   background: color-mix(in srgb, var(--ae-surface-glass) 82%, transparent);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  border: 2px solid var(--ae-nb-line);
+  border: 1px solid var(--ae-nb-line);
   border-radius: 0;
   box-shadow: 5px 5px 0 var(--ae-nb-line);
 }

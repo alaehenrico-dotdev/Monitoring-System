@@ -316,7 +316,7 @@ export function ProductsAdminPage() {
       {inCategory.length > 0 && (
         <section
           aria-label={`Products in ${category.trim()}`}
-          style={{ border: `1px solid ${colors.border}`, borderRadius: 4, padding: 10, margin: "-8px 0 20px", background: colors.paperAlt, maxWidth: 560 }}
+          style={{ border: `0.5px solid ${colors.border}`, borderRadius: 4, padding: 10, margin: "-8px 0 20px", background: colors.paperAlt, maxWidth: 560 }}
         >
           <div style={{ fontSize: "calc(13px * var(--ae-fs, 1))", fontWeight: 600, marginBottom: 6 }}>
             Already in {inCategory[0].category} ({inCategory.length})
@@ -407,7 +407,7 @@ export function ProductsAdminPage() {
                         style={{
                           marginLeft: 8,
                           padding: "1px 7px",
-                          border: `1px solid ${colors.subtleInk}`,
+                          border: `0.5px solid ${colors.subtleInk}`,
                           borderRadius: 4,
                           fontSize: "calc(10.5px * var(--ae-fs, 1))",
                           fontWeight: 700,

@@ -37,7 +37,7 @@ export function SaveSummary({
         aria-label="What you are saving"
         style={{
           padding: "10px 12px",
-          border: `1px solid ${colors.border}`,
+          border: `0.5px solid ${colors.border}`,
           borderRadius: 4,
           background: colors.paperAlt,
         }}
@@ -90,7 +90,7 @@ export function SaveSummary({
             margin: "8px 0 0",
             padding: "8px 10px",
             borderRadius: 4,
-            border: `1px solid ${colors.border}`,
+            border: `0.5px solid ${colors.border}`,
             fontSize: "calc(13px * var(--ae-fs, 1))",
             fontWeight: 600,
             color: colors.ink,

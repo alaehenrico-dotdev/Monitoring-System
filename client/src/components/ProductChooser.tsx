@@ -92,7 +92,7 @@ export function ProductChooser({
     <form
       onSubmit={(e) => void submit(e)}
       aria-label={formLabel}
-      style={{ border: `1px solid ${colors.border}`, borderRadius: 4, padding: 10, marginBottom: 12, background: colors.paperAlt }}
+      style={{ border: `0.5px solid ${colors.border}`, borderRadius: 4, padding: 10, marginBottom: 12, background: colors.paperAlt }}
     >
       {loading ? (
         <div style={{ fontSize: "calc(13px * var(--ae-fs, 1))", color: colors.subtleInk }}>Loading SKUs…</div>
@@ -127,7 +127,7 @@ export function ProductChooser({
           </label>
           <ul
             aria-label="SKUs to add"
-            style={{ listStyle: "none", margin: 0, padding: 0, maxHeight: "calc(var(--ae-vh) * 0.28)", overflowY: "auto", border: `1px solid ${colors.border}`, borderRadius: 4, background: colors.surface }}
+            style={{ listStyle: "none", margin: 0, padding: 0, maxHeight: "calc(var(--ae-vh) * 0.28)", overflowY: "auto", border: `0.5px solid ${colors.border}`, borderRadius: 4, background: colors.surface }}
           >
             {shown.map((p, i) => (
               <li key={p.id}>

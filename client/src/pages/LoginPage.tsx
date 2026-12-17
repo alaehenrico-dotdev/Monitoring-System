@@ -154,8 +154,8 @@ export function LoginPage() {
         {error && (
           <div role="alert" className="ae-auth-error">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
-              <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.5" />
-              <path d="M8 4.5v4M8 10.8v.01" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.1" />
+              <path d="M8 4.5v4M8 10.8v.01" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" />
             </svg>
             <span>{error}</span>
           </div>
@@ -165,8 +165,8 @@ export function LoginPage() {
         {notice && (
           <div role="status" className="ae-auth-notice">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
-              <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.5" />
-              <path d="M8 7.2v4M8 4.8v.01" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.1" />
+              <path d="M8 7.2v4M8 4.8v.01" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" />
             </svg>
             <span>{notice}</span>
           </div>

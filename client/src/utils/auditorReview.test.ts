@@ -67,6 +67,13 @@ describe("planStageAuditor", () => {
   it("stages nothing from a count that is not submitted", () => {
     expect(planStageAuditor(sub(2, "Ben", "DRAFT", [L(1, "ONLINE", 9)]), ["ONLINE"], current as never)).toEqual([]);
   });
+
+  it("leaves out products that have no row in the Audit table (deactivated after the count)", () => {
+    // Product 4 was deactivated: it is not in the table, so it is not offered.
+    expect(planStageAuditor(ana, ["ONLINE", "OFFLINE"], current as never, new Set([1, 2, 3]))).toEqual([{ loc: "ONLINE", productId: 1, value: "10" }]);
+    // Every product in the table: exactly the same as before.
+    expect(planStageAuditor(ana, ["ONLINE", "OFFLINE"], current as never, new Set([1, 2, 3, 4]))).toEqual(planStageAuditor(ana, ["ONLINE", "OFFLINE"], current as never));
+  });
 });
 
 describe("rowNeedsReview", () => {

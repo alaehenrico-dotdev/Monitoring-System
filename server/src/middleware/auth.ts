@@ -34,6 +34,33 @@ export function auditorMayCall(method: string, rawUrl: string): boolean {
   return path === "/api/products" || path === "/api/app-settings/shift-mode";
 }
 
+/// The movement-type roles (Production, Receiving, Delivery Out). Each will own one page that feeds
+/// one column of the encoder grid, but for now the pages are empty shells: a role here may only use
+/// its own account endpoints (sign-in state, password, two-step), the product master list and the
+/// shift-mode flag the app shell loads. Everything else is refused whatever the route's own rules
+/// say, because most routes only require `authenticate` and would otherwise be open to a new role.
+/// Widen it per role, deliberately, as each page gains endpoints.
+export const MOVEMENT_ROLES = ["PRODUCTION", "RECEIVING", "DELIVERY_OUT"] as const;
+
+export function isMovementRole(role: string): role is (typeof MOVEMENT_ROLES)[number] {
+  return (MOVEMENT_ROLES as readonly string[]).includes(role);
+}
+
+/// Production's own entry page (routes/roleEntry.routes.ts also restricts it by role). Receiving and
+/// Delivery Out get nothing here until their pages exist.
+const OWN_PATHS: Record<string, string> = { PRODUCTION: "/api/role-entries" };
+
+export function movementRoleMayCall(role: string, method: string, rawUrl: string): boolean {
+  const path = rawUrl.split("?")[0].replace(/\/+$/, "");
+  if (path.startsWith("/api/auth/")) return true;
+  const own = OWN_PATHS[role];
+  if (own && (path === own || path.startsWith(own + "/"))) return true;
+  if (method !== "GET") return false;
+  // Production's Critical Stocks tab reads the consolidated figures (this one read, nothing else under it).
+  if (role === "PRODUCTION" && path === "/api/total-stocks") return true;
+  return path === "/api/products" || path === "/api/app-settings/shift-mode";
+}
+
 /// Verifies the Bearer token, re-checks the user's current isActive/role
 /// against the DB (see USER_STATUS_TTL_MS above), and attaches the result
 /// to req.user.
@@ -80,6 +107,10 @@ async function authenticateHandler(req: Request, _res: Response, next: NextFunct
 
   if (status.role === "AUDITOR" && !auditorMayCall(req.method, req.originalUrl)) {
     throw HttpError.forbidden("Auditor accounts can only use the count page.");
+  }
+
+  if (isMovementRole(status.role) && !movementRoleMayCall(status.role, req.method, req.originalUrl)) {
+    throw HttpError.forbidden("This account does not have access to that yet.");
   }
 
   req.user = { ...decoded, role: status.role };

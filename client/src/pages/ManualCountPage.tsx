@@ -571,7 +571,7 @@ export function ManualCountPage() {
   /// Clicking an auditor's banner fills the table with their counts. They become ordinary staged
   /// counts: unsaved until Save, undoable, and published like any other. Nothing is written by this.
   function fillFromAuditor(sub: AdminSubmission) {
-    const edits = planStageAuditor(sub, visibleLocations, currentCountOf);
+    const edits = planStageAuditor(sub, visibleLocations, currentCountOf, tableProductIds);
     if (edits.length === 0) return;
     pushHistory();
     setDraftMany(edits);
@@ -816,6 +816,11 @@ export function ManualCountPage() {
         };
       })
     : null;
+  /// Every product with a row in the Audit table (before search or filters): an auditor's line for
+  /// anything else is not offered for staging. Undefined while the table is still loading.
+  const tableProductIds = auditRows
+    ? new Set(auditRows.map((r) => r.product.id))
+    : undefined;
 
   // Counts a user saved glow gold until they are published, like the Online/
   // Offline grids (hooks/useRecentCells.ts), so a reopened sheet shows what was
@@ -1621,7 +1626,7 @@ export function ManualCountPage() {
           submissions={submissions}
           date={date}
           shift={shift}
-          stageCountOf={(sub) => planStageAuditor(sub, visibleLocations, currentCountOf).length}
+          stageCountOf={(sub) => planStageAuditor(sub, visibleLocations, currentCountOf, tableProductIds).length}
           onUseCounts={fillFromAuditor}
           onReopened={(n) => {
             setSubmissionsTick((t) => t + 1);
@@ -1978,7 +1983,7 @@ export function ManualCountPage() {
               style={{
                 marginTop: 12,
                 padding: "8px 10px",
-                border: "1px solid var(--ae-warning-text)",
+                border: "0.5px solid var(--ae-warning-text)",
                 borderRadius: 4,
                 fontSize: "calc(12.5px * var(--ae-fs, 1))",
               }}
@@ -2007,7 +2012,7 @@ export function ManualCountPage() {
           {draftAuditors.length > 0 && (
             <div
               role="note"
-              style={{ marginTop: 12, padding: "8px 10px", border: "1px solid var(--ae-warning-text)", borderRadius: 4, fontSize: "calc(12.5px * var(--ae-fs, 1))" }}
+              style={{ marginTop: 12, padding: "8px 10px", border: "0.5px solid var(--ae-warning-text)", borderRadius: 4, fontSize: "calc(12.5px * var(--ae-fs, 1))" }}
             >
               <strong>
                 {draftAuditors.map((d) => d.auditor.name).join(" and ")} {draftAuditors.length === 1 ? "has" : "have"} counts typed but not submitted.
@@ -2018,7 +2023,7 @@ export function ManualCountPage() {
           {reviewCount > 0 && (
             <div
               role="note"
-              style={{ marginTop: 12, padding: "8px 10px", border: "1px solid var(--ae-warning-text)", borderRadius: 4, fontSize: "calc(12.5px * var(--ae-fs, 1))" }}
+              style={{ marginTop: 12, padding: "8px 10px", border: "0.5px solid var(--ae-warning-text)", borderRadius: 4, fontSize: "calc(12.5px * var(--ae-fs, 1))" }}
             >
               <strong>
                 {reviewCount} product{reviewCount === 1 ? " has" : "s have"} auditor counts you have not used.

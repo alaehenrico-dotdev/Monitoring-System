@@ -53,11 +53,15 @@ export interface StageEdit {
 
 /// What using ONE auditor's whole count would stage for the locations on screen: every figure they
 /// submitted that the table does not already hold. Used when the admin clicks that auditor's banner.
-export function planStageAuditor(submission: AdminSubmission, locations: CountLocation[], current: CurrentCount): StageEdit[] {
+/// `inTable` is the products the Audit table has rows for: a line for any other product (one
+/// deactivated after it was counted) has no cell to land in, so it is left out - otherwise the banner
+/// would offer it forever and Save would refuse it. Leave it out to consider every line.
+export function planStageAuditor(submission: AdminSubmission, locations: CountLocation[], current: CurrentCount, inTable?: ReadonlySet<number>): StageEdit[] {
   if (submission.status !== "SUBMITTED") return [];
   const edits: StageEdit[] = [];
   for (const l of submission.lines) {
     if (l.qty === null || !locations.includes(l.location)) continue;
+    if (inTable && !inTable.has(l.productId)) continue;
     if (current(l.location, l.productId) !== l.qty) edits.push({ loc: l.location, productId: l.productId, value: String(l.qty) });
   }
   return edits;

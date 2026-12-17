@@ -13,7 +13,7 @@ const prismaMock = vi.hoisted(() => {
   return m;
 });
 vi.mock("../lib/prisma", () => ({ prisma: prismaMock }));
-vi.mock("../lib/realtime", () => ({ broadcastRealtimeEvent: vi.fn() }));
+vi.mock("../lib/realtime", () => ({ broadcastRealtimeEvent: vi.fn(), SCOPES: new Proxy({}, { get: () => [] }) }));
 const closePeriod = vi.hoisted(() => vi.fn());
 vi.mock("./dayLock.service", () => ({ closePeriod }));
 const buildDailyReport = vi.hoisted(() => vi.fn());

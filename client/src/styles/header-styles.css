@@ -28,7 +28,7 @@
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   border: 0;
-  border-bottom: 1px solid var(--ae-border);
+  border-bottom: 0.5px solid var(--ae-border);
   border-radius: 0;
   box-shadow: none;
   padding: 4px 4px 6px;
@@ -141,8 +141,8 @@
   min-width: 0;
   margin: 4px -14px 0;
   padding: 0 14px;
-  border-top: 1px solid var(--ae-border);
-  border-bottom: 1px solid var(--ae-border);
+  border-top: 0.5px solid var(--ae-border);
+  border-bottom: 0.5px solid var(--ae-border);
   background: color-mix(in srgb, var(--ae-text) 4%, transparent);
 }
 :root:root:root[data-header="ribbon"] .ae-page-header .ae-page-header-toolbar-slot .ae-toolbar,
@@ -165,7 +165,7 @@
 :root:root:root[data-header="dock"] .ae-sticky-head > .ae-header-tabs {
   order: 1;
   margin-top: 4px;
-  border-top: 1px solid var(--ae-border);
+  border-top: 0.5px solid var(--ae-border);
 }
 :root:root:root[data-header="dock"] .ae-header-tab::after {
   display: none;

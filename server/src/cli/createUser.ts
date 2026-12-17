@@ -1,11 +1,12 @@
 // Command-line way to add an account - the app has no "new user" screen. Written for the
-// AUDITOR role (a person who counts stock blind on a phone), but any role works.
+// AUDITOR role (a person who counts stock blind on a phone), but any role works, including the
+// movement roles PRODUCTION, RECEIVING and DELIVERY_OUT.
 //
 // Usage (from server/):
 //   npm run create-user -- <username> <ROLE> <full name...>
 //   npm run create-user:docker -- <username> <ROLE> <full name...>   (Docker database from the host)
 //   docker compose exec api node dist/cli/createUser.js <username> <ROLE> <full name...>
-// ROLE is AUDITOR, ENCODER or SUPERVISOR_ADMIN. The password is typed at a hidden prompt, or
+// ROLE is AUDITOR, ENCODER, SUPERVISOR_ADMIN, PRODUCTION, RECEIVING or DELIVERY_OUT. The password is typed at a hidden prompt, or
 // taken from NEW_PASSWORD for scripts - never a command-line argument (shell history, process list).
 //
 // Same rules as an admin-created account: the password must pass the password rules, and the

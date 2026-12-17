@@ -61,9 +61,11 @@ import {
 /// Lucide's grid is 24. `absoluteStrokeWidth` makes strokeWidth a pixel width
 /// instead of a grid unit, so passing the old width scaled to the rendered size
 /// (width * size / 16) keeps each icon exactly as heavy as it was.
+/// Global thinness: every icon is drawn at this fraction of its original weight.
+const THIN = 0.7;
 const look = (size: number, oldStroke: number) => ({
   size,
-  strokeWidth: (oldStroke * size) / 16,
+  strokeWidth: (oldStroke * THIN * size) / 16,
   absoluteStrokeWidth: true,
   "aria-hidden": true as const,
 });
@@ -235,7 +237,7 @@ export function BoxIcon() {
 /// Dashboard card background marks (.ae-dash-stat-wm): each card's meaning drawn large and faint.
 /// A real pixel size (the mark's box in dashboard.css), so absoluteStrokeWidth can keep the line
 /// at 1.75px; a percentage size gives lucide no number to scale by.
-const markLook = { "aria-hidden": true as const, size: 190, strokeWidth: 1.75, absoluteStrokeWidth: true };
+const markLook = { "aria-hidden": true as const, size: 190, strokeWidth: 1.2, absoluteStrokeWidth: true };
 
 /// Stacked boxes - stock on hand (Online remaining stock).
 export function StockStackIcon() {
@@ -352,7 +354,7 @@ export function PublishIcon() {
 
 /// The phone's bottom navigation bar (PhoneBottomNav.tsx): one per page, larger than the toolbar
 /// icons because each stands above a one-word label as the main thing to aim a thumb at.
-const nav = { size: 21, strokeWidth: 1.7, "aria-hidden": true as const };
+const nav = { size: 21, strokeWidth: 1.2, "aria-hidden": true as const };
 
 export function NavDashboardIcon() {
   return <LayoutDashboard {...nav} />;

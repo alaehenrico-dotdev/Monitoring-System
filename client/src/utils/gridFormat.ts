@@ -47,6 +47,69 @@ export function isValidStockValue(raw: string): boolean {
   return Number.isFinite(n) && n >= 0;
 }
 
+/// Evaluates a typed arithmetic expression (+ - * / and parentheses) without
+/// eval. Returns NaN for anything that isn't a well-formed expression.
+function evalArithmetic(src: string): number {
+  const tokens = src.replace(/\s+/g, "").match(/\d*\.?\d+|[-+*/()]|./g) ?? [];
+  let i = 0;
+  const fail = () => {
+    throw new Error("bad expression");
+  };
+  function primary(): number {
+    const t = tokens[i++];
+    if (t === undefined) return fail() as never;
+    if (t === "(") {
+      const v = sum();
+      if (tokens[i++] !== ")") fail();
+      return v;
+    }
+    if (t === "-") return -primary();
+    if (t === "+") return primary();
+    const n = Number(t);
+    if (!/^\d*\.?\d+$/.test(t) || !Number.isFinite(n)) fail();
+    return n;
+  }
+  function product(): number {
+    let v = primary();
+    while (tokens[i] === "*" || tokens[i] === "/") {
+      const op = tokens[i++];
+      const r = primary();
+      v = op === "*" ? v * r : v / r;
+    }
+    return v;
+  }
+  function sum(): number {
+    let v = product();
+    while (tokens[i] === "+" || tokens[i] === "-") {
+      const op = tokens[i++];
+      const r = product();
+      v = op === "+" ? v + r : v - r;
+    }
+    return v;
+  }
+  try {
+    const v = sum();
+    return i === tokens.length ? v : NaN;
+  } catch {
+    return NaN;
+  }
+}
+
+/// Excel-style cell entry. A plain number is taken as is; "4+2" is calculated
+/// (= 6); and an entry that STARTS with "+" is added onto what the cell already
+/// holds ("+2" in a cell showing 4 gives 6). A leading "=" is accepted too.
+/// Returns null when the entry isn't valid stock input (not a number, or a
+/// negative result). Empty means "clear the cell", i.e. 0.
+export function resolveCellInput(raw: string, current: number): number | null {
+  let text = raw.trim();
+  if (text === "") return 0;
+  if (text.startsWith("=")) text = text.slice(1);
+  if (text.startsWith("+")) text = `${Number.isFinite(current) ? current : 0}${text}`;
+  const n = evalArithmetic(text);
+  if (!Number.isFinite(n) || n < 0) return null;
+  return Math.round(n * 1e6) / 1e6;
+}
+
 /// How far a staged value may move from its last-saved value before the grid
 /// flags it as suspicious. Deliberately generous - this warns, never blocks,
 /// and a real restock or a full day's fulfilment can legitimately be large.

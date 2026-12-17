@@ -80,6 +80,8 @@ export interface EntryToolbarProps {
   /* export */
   pdfBusy: boolean;
   onPdf: () => void;
+  /// Downloads the sheet as a formatted .xlsx workbook.
+  onExcel?: () => void;
   /* finishing */
   /// A day entered by shift, shown combined and read-only because shifts are off.
   splitDay?: boolean;
@@ -252,6 +254,17 @@ export function EntryToolbar(p: EntryToolbarProps) {
           disabledReason: notSaved("the PDF") ?? loading ?? (p.pdfBusy ? "Preparing the PDF…" : undefined),
           onSelect: p.onPdf,
         },
+        ...(p.onExcel
+          ? [
+              {
+                id: "excel",
+                label: "Download Excel",
+                icon: <ReportIcon />,
+                disabledReason: notSaved("the workbook") ?? loading,
+                onSelect: p.onExcel,
+              },
+            ]
+          : []),
         { id: "report", label: "Daily report…", icon: <ReportIcon />, disabledReason: notSaved("the report"), onSelect: () => navigate(`/daily-report?date=${p.date}&auto=1`) },
       ],
     },

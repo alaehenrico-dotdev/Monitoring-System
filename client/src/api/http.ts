@@ -1,3 +1,4 @@
+import { noteOwnWrite } from "../utils/tabBadges";
 import { beginActivity } from "../utils/activity";
 
 export const API_URL = import.meta.env.VITE_API_URL ?? "/api";
@@ -50,7 +51,7 @@ function timeoutFor(path: string, method: string | undefined): number {
 /// attempt fails in a way where the server may still have committed it (a
 /// timeout, a dropped connection, a 5xx), the identical retry reuses the same
 /// key, so the server replays the first result instead of saving twice.
-const IDEMPOTENT_PATH = /^\/(online-stock|offline-stock|manual-counts|products|import-batches|report-history|day-closures|month-closures|pending-releases|corrections|extra-labels|order-templates)(\/|$|\?)/;
+const IDEMPOTENT_PATH = /^\/(online-stock|offline-stock|manual-counts|products|import-batches|report-history|day-closures|month-closures|pending-releases|role-entries|corrections|extra-labels|order-templates)(\/|$|\?)/;
 const retryKeys = new Map<string, string>();
 const MAX_RETRY_KEYS = 100;
 
@@ -65,6 +66,7 @@ function newKey(): string {
 /// Every API call goes through here, so the header seal's loading beam (utils/activity.ts)
 /// knows when the system is saving or loading - and when a request is taking long.
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  if (options.method && options.method !== "GET") noteOwnWrite();
   const end = beginActivity();
   try {
     return await send<T>(path, options);

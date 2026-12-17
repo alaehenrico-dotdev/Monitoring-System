@@ -10,14 +10,19 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-/// Three roles: an ENCODER enters stock on both the Online and Offline grids; the
+/// Six roles: an ENCODER enters stock on both the Online and Offline grids; the
 /// admin (SUPERVISOR_ADMIN) approves, reports on and configures everything; an
 /// AUDITOR only does the blind physical count on a phone (client AuditorCountPage)
-/// and is kept off every other API route (middleware/auth.ts, auditorMayCall).
+/// and is kept off every other API route (middleware/auth.ts, auditorMayCall). PRODUCTION,
+/// RECEIVING and DELIVERY_OUT each get one page for their movement type; until those pages feed
+/// data they can sign in and reach nothing else (middleware/auth.ts, movementRoleMayCall).
 enum Role {
   ENCODER
   SUPERVISOR_ADMIN
   AUDITOR
+  PRODUCTION
+  RECEIVING
+  DELIVERY_OUT
 }
 
 enum StockLocation {
@@ -102,6 +107,7 @@ model User {
   pendingReleasesDone  PendingRelease[]      @relation("PendingReleaseReleasedBy")
   monthClosuresClosed  MonthClosure[]        @relation("MonthClosedBy")
   monthClosuresOpened  MonthClosure[]        @relation("MonthUnlockedBy")
+  roleEntries          RoleEntry[]           @relation("RoleEntryBy")
 
   @@map("users")
 }
@@ -132,6 +138,7 @@ model Product {
   submissionLines ManualCountSubmissionLine[]
   stockExtras   DailyStockExtra[]
   pendingReleases PendingRelease[]
+  roleEntries     RoleEntry[]
 
   // Retained for compatibility with existing databases; the client no
   // longer exposes a sync endpoint.
@@ -957,4 +964,29 @@ model AlertSeen {
   seenAt DateTime @default(now())
 
   @@map("alert_seen")
+}
+
+/// One amount entered from a movement role's own page (Production, later Receiving and Delivery
+/// Out). The amount itself lands in the matching grid column through the normal entry save; this
+/// row is the record of WHERE it came from, so the role's page can list its own entries and the
+/// source of a figure is never a guess (the role is kept as the source tag).
+model RoleEntry {
+  id          Int           @id @default(autoincrement())
+  /// The source tag: which role page the amount came from.
+  role        Role
+  /// The grid column it was added to (for Production: "productionIn").
+  columnKey   String        @db.VarChar(64)
+  location    StockLocation
+  productId   Int
+  product     Product       @relation(fields: [productId], references: [id])
+  quantity    Decimal       @db.Decimal(14, 2)
+  entryDate   DateTime      @db.Date
+  shift       Shift
+  enteredById Int?
+  enteredBy   User?         @relation("RoleEntryBy", fields: [enteredById], references: [id], onDelete: SetNull)
+  createdAt   DateTime      @default(now())
+
+  @@index([enteredById, entryDate, shift])
+  @@index([role, entryDate, shift])
+  @@map("role_entries")
 }

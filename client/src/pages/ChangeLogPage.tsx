@@ -659,7 +659,7 @@ function SystemChangeRow({
             style={{
               padding: "8px 12px 16px",
               background: colors.paperAlt,
-              borderBottom: `1px solid ${colors.border}`,
+              borderBottom: `0.5px solid ${colors.border}`,
             }}
           >
             <table className="ae-table ae-cl-detail" style={{ fontSize: "calc(12.5px * var(--ae-fs, 1))" }}>
@@ -771,7 +771,7 @@ function ChangeLogRow({
             style={{
               padding: "8px 12px 16px",
               background: colors.paperAlt,
-              borderBottom: `1px solid ${colors.border}`,
+              borderBottom: `0.5px solid ${colors.border}`,
             }}
           >
             {diffs.length === 0 ? (
@@ -885,7 +885,7 @@ const groupHeadingStyle: CSSProperties = {
   fontSize: "calc(13px * var(--ae-fs, 1))",
   fontWeight: 700,
   color: colors.ink,
-  borderBottom: `1px solid ${colors.border}`,
+  borderBottom: `0.5px solid ${colors.border}`,
   background: colors.paperAlt,
 };
 
@@ -925,7 +925,7 @@ const sourceTagStyle: CSSProperties = {
   marginLeft: 8,
   padding: "1px 7px",
   borderRadius: 999,
-  border: `1px solid ${colors.border}`,
+  border: `0.5px solid ${colors.border}`,
   background: colors.paperAlt,
   color: colors.subtleInk,
   fontSize: "calc(11px * var(--ae-fs, 1))",

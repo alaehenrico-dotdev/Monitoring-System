@@ -4,6 +4,7 @@ import { NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { isPhonePage, navGroups } from "../config/navigation";
 import { useReadOnlyPhone } from "../hooks/useReadOnlyPhone";
+import { clearTabBadge, useTabBadges } from "../utils/tabBadges";
 
 // Horizontal extent (px from the strip's left edge) of the gold underline.
 // Kept at module level because every page renders its own HeaderTabs (inside
@@ -40,6 +41,12 @@ export function HeaderTabs() {
   const navRef = useRef<HTMLElement>(null);
   const barRef = useRef<HTMLSpanElement>(null);
   const animatingRef = useRef(false);
+  const badges = useTabBadges();
+
+  // Opening a tab reads it - and so does a change that lands while you are on it.
+  useEffect(() => {
+    clearTabBadge(pathname);
+  }, [pathname, badges]);
 
   useLayoutEffect(() => {
     const nav = navRef.current;
@@ -244,6 +251,9 @@ export function HeaderTabs() {
               onClick={(e) => e.currentTarget.blur()}
             >
               <span className="ae-header-tab-label">{l.label}</span>
+              {badges.has(l.to) && (
+                <span className="ae-header-tab-dot" role="img" aria-label="New activity" title="New activity" />
+              )}
             </NavLink>
           ))}
         </div>

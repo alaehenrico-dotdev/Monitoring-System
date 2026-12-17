@@ -21,7 +21,7 @@ vi.mock("./appSettings.service", () => ({ getEntryRules: mocks.getEntryRules }))
 vi.mock("./changeLog.service", () => ({ recordChange: vi.fn() }));
 vi.mock("./dayLock.service", () => ({ assertPeriodOpen: vi.fn(), assertEarlierDaysFinished: vi.fn() }));
 vi.mock("./heldTransfers.service", () => ({ holdLockedTransfers: vi.fn(), requestHeldTransfers: vi.fn() }));
-vi.mock("../lib/realtime", () => ({ broadcastRealtimeEvent: vi.fn() }));
+vi.mock("../lib/realtime", () => ({ broadcastRealtimeEvent: vi.fn(), SCOPES: new Proxy({}, { get: () => [] }) }));
 vi.mock("./manualCounts.service", () => ({ propagateOpeningStock: vi.fn() }));
 
 import { getOfflineGrid } from "./dailyOfflineStock.service";
