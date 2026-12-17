@@ -57,7 +57,7 @@ export function BackupHistoryCard() {
   }
 
   const health = history?.health;
-  const cell = { padding: "6px 10px", fontSize: "calc(12.5px * var(--ae-fs, 1))", textAlign: "left" as const, borderBottom: `1px solid ${colors.border}` };
+  const cell = { padding: "6px 10px", fontSize: "calc(12.5px * var(--ae-fs, 1))", textAlign: "left" as const, borderBottom: `0.5px solid ${colors.border}` };
 
   return (
     <div className="ae-panel ae-bk" style={{ maxWidth: 640, marginTop: 16, padding: "14px 18px" }}>

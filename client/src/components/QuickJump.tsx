@@ -16,6 +16,7 @@ import {
   defaultGridPageFor,
   GRID_PAGES,
   navGroups,
+  isMovementRole,
   pagesForRole,
   phoneNavPages,
   type NavLinkDef,
@@ -142,7 +143,7 @@ function DockGlyph({ pos }: { pos: SearchDock }) {
   const x = pos === "left" ? 3 : pos === "center" ? 7.5 : 12;
   return (
     <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-      <rect x="1.5" y="3.5" width="15" height="11" rx="2" stroke="currentColor" strokeWidth="1.4" />
+      <rect x="1.5" y="3.5" width="15" height="11" rx="2" stroke="currentColor" strokeWidth="1" />
       <rect x={x} y="5.5" width="3" height="7" rx="1" fill="currentColor" />
     </svg>
   );
@@ -161,7 +162,7 @@ export function QuickJump() {
   const isPhone = useReadOnlyPhone();
   // An auditor searches pages (Count, Settings) and products only: the phone search's dates, stock
   // figures and Daily Report links would show them what a blind count must not.
-  const isAuditor = user?.role === "AUDITOR";
+  const isAuditor = user?.role === "AUDITOR" || isMovementRole(user?.role);
   // AI: the "Ask AI" row, and the AI chat it opens. The chat is a mode of the panel (chatOpen): the
   // thread of saved replies replaces the result list, and typing in the box writes the next question
   // instead of going back to searching. Escape leaves the chat first, a second Escape closes the panel.

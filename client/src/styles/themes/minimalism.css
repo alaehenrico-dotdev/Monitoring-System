@@ -110,7 +110,7 @@
   backdrop-filter: none;
   color: var(--ae-text);
   border: 0;
-  border-bottom: 1px solid var(--ae-border);
+  border-bottom: 0.5px solid var(--ae-border);
   border-radius: 0;
   box-shadow: none;
 }
@@ -135,7 +135,7 @@
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   border: 0;
-  border-bottom: 1px solid var(--ae-border);
+  border-bottom: 0.5px solid var(--ae-border);
   box-shadow: none;
 }
 :root[data-ui="minimal"] .ae-header-tab {
@@ -262,7 +262,7 @@
   background: transparent;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  border: 1px solid var(--ae-border);
+  border: 0.5px solid var(--ae-border);
   border-radius: var(--ae-mini-radius);
   box-shadow: none;
 }
@@ -278,7 +278,7 @@
   background: transparent;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  border: 1px solid var(--ae-border);
+  border: 0.5px solid var(--ae-border);
   border-radius: var(--ae-mini-radius);
   box-shadow: none;
 }
@@ -340,7 +340,7 @@
 /* The category bar (charcoal, gold-gradient name) is styled for every theme in shared-late.css. */
 /* Column lines in the header (the body's come from shared-late.css, for every theme). */
 :root[data-ui="minimal"] .ae-table th:not(:last-child) {
-  border-right: 1px solid var(--ae-border-soft);
+  border-right: 0.5px solid var(--ae-border-soft);
 }
 /* Subtotal and grand-total rows: weight, not a coloured bar. */
 :root[data-ui="minimal"] .ae-table tr.ae-row-subtotal td,
@@ -390,7 +390,7 @@
 :root[data-ui="minimal"] .ae-btn-ghost,
 :root[data-ui="minimal"] .ae-btn-solid {
   background: transparent;
-  border: 1px solid var(--ae-border-strong);
+  border: 0.5px solid var(--ae-border-strong);
   color: var(--ae-text);
 }
 :root[data-ui="minimal"] .ae-btn-secondary:hover:not(:disabled),
@@ -405,7 +405,7 @@
 :root[data-ui="minimal"] .ae-input:not(.ae-input-cell),
 :root[data-ui="minimal"] .ae-select {
   background: transparent;
-  border: 1px solid var(--ae-border-strong);
+  border: 0.5px solid var(--ae-border-strong);
   border-radius: var(--ae-mini-radius);
   box-shadow: none;
 }
@@ -420,7 +420,7 @@
    by the dimmed backdrop and a stronger hairline, not by a shadow. */
 :root[data-ui="minimal"] .ae-modal-panel {
   background: var(--ae-surface) !important;
-  border: 1px solid var(--ae-border-strong) !important;
+  border: 0.5px solid var(--ae-border-strong) !important;
   border-radius: var(--ae-mini-radius) !important;
   box-shadow: none !important;
 }
@@ -434,7 +434,7 @@
 :root[data-ui="minimal"] .ae-modal-header {
   background: transparent;
   color: var(--ae-text);
-  border-bottom: 1px solid var(--ae-border) !important;
+  border-bottom: 0.5px solid var(--ae-border) !important;
 }
 :root[data-ui="minimal"] .ae-modal-header h3,
 :root[data-ui="minimal"] .ae-modal-header button {
@@ -469,8 +469,8 @@
 :root[data-ui="minimal"] .ae-startconfirm-date {
   background: transparent;
   border: 0;
-  border-top: 1px solid var(--ae-hairline);
-  border-bottom: 1px solid var(--ae-hairline);
+  border-top: 0.5px solid var(--ae-hairline);
+  border-bottom: 0.5px solid var(--ae-hairline);
   border-radius: 0;
   padding: 16px 4px;
 }

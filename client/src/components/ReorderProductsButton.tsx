@@ -330,7 +330,7 @@ export function ReorderProductsDialog({ onClose }: { onClose: () => void }) {
             padding: 0,
             maxHeight: "calc(var(--ae-vh) * 0.5)",
             overflowY: "auto",
-            border: `1px solid ${colors.border}`,
+            border: `0.5px solid ${colors.border}`,
             borderRadius: 4,
           }}
         >

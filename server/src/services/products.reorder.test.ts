@@ -7,7 +7,7 @@ vi.mock("../lib/prisma", () => ({
   serializableTransaction: (fn: (tx: unknown) => unknown) => fn(prismaMock),
 }));
 const broadcastRealtimeEvent = vi.hoisted(() => vi.fn());
-vi.mock("../lib/realtime", () => ({ broadcastRealtimeEvent }));
+vi.mock("../lib/realtime", () => ({ broadcastRealtimeEvent, SCOPES: new Proxy({}, { get: () => [] }) }));
 const invalidateCache = vi.hoisted(() => vi.fn());
 vi.mock("../repositories/productRepository", () => ({ productRepository: { invalidateCache } }));
 const logSystemEvent = vi.hoisted(() => vi.fn());

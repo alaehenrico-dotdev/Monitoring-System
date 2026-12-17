@@ -7,7 +7,7 @@ vi.mock("../lib/prisma", () => ({
   prisma: { $transaction: (cb: (tx: unknown) => unknown) => cb(txMock) },
   serializableTransaction: (cb: (tx: unknown) => unknown) => cb(txMock),
 }));
-vi.mock("../lib/realtime", () => ({ broadcastRealtimeEvent: vi.fn() }));
+vi.mock("../lib/realtime", () => ({ broadcastRealtimeEvent: vi.fn(), SCOPES: new Proxy({}, { get: () => [] }) }));
 vi.mock("./changeLog.service", () => ({ recordChange: vi.fn() }));
 const productRepo = vi.hoisted(() => ({ findActiveById: vi.fn() }));
 vi.mock("../repositories/productRepository", () => ({ productRepository: productRepo }));

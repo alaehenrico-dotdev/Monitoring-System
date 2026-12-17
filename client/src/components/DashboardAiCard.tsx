@@ -413,5 +413,5 @@ const panelHeadingStyle: CSSProperties = { margin: 0, fontSize: "calc(13px * var
 const bodyStyle: CSSProperties = { margin: "8px 0 0", fontSize: "calc(13px * var(--ae-fs, 1))", lineHeight: 1.5, color: colors.ink };
 const mutedStyle: CSSProperties = { fontSize: "calc(11.5px * var(--ae-fs, 1))", color: colors.subtleInk };
 const tableStyle: CSSProperties = { width: "100%", borderCollapse: "collapse", fontSize: "calc(12.5px * var(--ae-fs, 1))" };
-const thStyle: CSSProperties = { textAlign: "left", padding: "3px 6px", fontWeight: 600, color: colors.subtleInk, borderBottom: `1px solid ${colors.border}` };
-const tdStyle: CSSProperties = { padding: "3px 6px", borderBottom: `1px solid ${colors.border}`, color: colors.ink };
+const thStyle: CSSProperties = { textAlign: "left", padding: "3px 6px", fontWeight: 600, color: colors.subtleInk, borderBottom: `0.5px solid ${colors.border}` };
+const tdStyle: CSSProperties = { padding: "3px 6px", borderBottom: `0.5px solid ${colors.border}`, color: colors.ink };

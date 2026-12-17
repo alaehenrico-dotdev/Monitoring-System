@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.8.0 - 2026-12-17
+
+**Upgrading a running server:** run the normal deploy (it snapshots the database first). Two new migrations since 2.7.1: `20261128090000_movement_roles` adds three values (PRODUCTION, RECEIVING, DELIVERY_OUT) to the end of the `users.role` list, and `20261128100000_role_entries` creates a new, empty `role_entries` table. Both only add things; no existing row is rewritten. No new settings.
+
+### Added
+- **Critical Stocks tab**, after Daily Out. Set a limit (80 by default, remembered in the browser) to list the products still in stock but below it, lowest first. Below that, a "No stocks" list shows the products at zero and the ones below zero. It reads the same figures as Consolidated, with search, category and date filters.
+- **Production, Receiving and Delivery Out roles.** Each signs in to its own page. Production can enter amounts that feed the grid, recorded in `role_entries` so the source of a figure is clear; Receiving and Delivery Out are empty pages for now. Production also gets a read-only Critical Stocks tab showing the Consolidated total only (the server allows that one read, `GET /api/total-stocks`, and nothing else).
+- **Excel export** (`.xlsx`) on Online and Offline Entry, in the Export menu: a real workbook styled like the grids and the PDF (black and gold masthead, category bars, subtotal and grand-total rows, frozen header, real numbers).
+- **Excel-style cell entry.** A grid cell accepts `4+2` (calculates to 6) or `+2` (adds to what the cell already holds). Entries that are not valid stock figures are still refused.
+- **"Something new" dots on the tabs.** When someone else's save touches a page you are not on, its tab shows a dot until you open it. Your own saves never light a dot.
+- **Row and column highlight.** The clicked cell now marks its whole column as well as its row, including the SKU and Product cells.
+- **Project docs** in `docs/` (code quality, UI, git workflow) and `scripts/bump-version.mjs` to keep the version in one place.
+
+### Changed
+- **Thinner look in every theme.** Borders are hairlines (0.5px) and icons are drawn lighter; the row highlight is a lighter tint.
+- **Staging an auditor's count** leaves out lines for products no longer in the Audit table, so the banner no longer offers them forever.
+- **Account lists** name the new roles instead of calling them Encoder.
+- `.gitignore` also keeps the personal `DAILY_REPORT.md` and any `exports/` folder out of git.
+
+### Security
+- **Dependency fixes for the GitHub alerts.** Vite 8.3.5 to 8.4.4 (network-exposed dev server could run code, critical), DOMPurify 3.4.17 to 3.5.1 (template-expression bypass, high), cross-spawn 7.0.6 to 7.1.2, minimatch 11.0.9 to 11.0.13 and semver. `npm audit` now reports no vulnerabilities.
+
 ## 2.7.1 - 2026-12-03
 
 **Upgrading a running server:** run the normal deploy. One new migration, `20261125100000_add_change_log_table_id_index`, adds one index and touches no rows (on a large `change_log` table the index takes a moment to build). New optional setting `SYSTEM_EVENT_RETENTION_DAYS` (default 90, 0 = off).

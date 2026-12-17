@@ -17,7 +17,7 @@ const prismaMock = vi.hoisted(() => {
 const serializableTransaction = vi.hoisted(() => vi.fn());
 vi.mock("../lib/prisma", () => ({ prisma: prismaMock, serializableTransaction }));
 vi.mock("./changeLog.service", () => ({ recordChange: vi.fn() }));
-vi.mock("../lib/realtime", () => ({ broadcastRealtimeEvent: vi.fn() }));
+vi.mock("../lib/realtime", () => ({ broadcastRealtimeEvent: vi.fn(), SCOPES: new Proxy({}, { get: () => [] }) }));
 
 import { closeMonth, monthBounds, monthReadiness, parseYearMonth, unlockMonth } from "./monthClose.service";
 

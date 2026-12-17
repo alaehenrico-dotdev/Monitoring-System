@@ -44,6 +44,11 @@ const TotalStocksPage = lazy(() =>
     default: m.TotalStocksPage,
   })),
 );
+const CriticalStocksPage = lazy(() =>
+  import("./pages/CriticalStocksPage").then((m) => ({
+    default: m.CriticalStocksPage,
+  })),
+);
 const DailyOutPage = lazy(() =>
   import("./pages/DailyOutPage").then((m) => ({
     default: m.DailyOutPage,
@@ -112,6 +117,12 @@ const AwaitingReleasePage = lazy(() =>
 const AuditorCountPage = lazy(() =>
   import("./pages/AuditorCountPage").then((m) => ({ default: m.AuditorCountPage })),
 );
+const MovementRolePage = lazy(() =>
+  import("./pages/MovementRolePage").then((m) => ({ default: m.MovementRolePage })),
+);
+const ProductionEntryPage = lazy(() =>
+  import("./pages/ProductionEntryPage").then((m) => ({ default: m.ProductionEntryPage })),
+);
 const SettingsPage = lazy(() =>
   import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
 );
@@ -160,6 +171,20 @@ export default function App() {
                     </Route>
                     {/* Every role: Appearance is a per-browser preference. The admin tabs inside are hidden from others and the server refuses them anyway. */}
                     <Route path="/settings" element={<SettingsPage />} />
+                    {/* Critical and out-of-stock lists on one page, for Encoder, Admin and Production (read-only). */}
+                    <Route element={<ProtectedRoute allow={["ENCODER", "SUPERVISOR_ADMIN", "PRODUCTION"]} />}>
+                      <Route path="/critical-stocks" element={<CriticalStocksPage />} />
+                    </Route>
+                    {/* Production, Receiving and Delivery Out: Production has its entry page; Receiving and Delivery Out are empty for now. The server refuses these accounts every data route. */}
+                    <Route element={<ProtectedRoute allow={["PRODUCTION"]} />}>
+                      <Route path="/production" element={<ProductionEntryPage />} />
+                    </Route>
+                    <Route element={<ProtectedRoute allow={["RECEIVING"]} />}>
+                      <Route path="/receiving" element={<MovementRolePage role="RECEIVING" />} />
+                    </Route>
+                    <Route element={<ProtectedRoute allow={["DELIVERY_OUT"]} />}>
+                      <Route path="/delivery-out" element={<MovementRolePage role="DELIVERY_OUT" />} />
+                    </Route>
                     <Route element={<ProtectedRoute allow={["AUDITOR"]} />}>
                       <Route path="/audit-count" element={<AuditorCountPage />} />
                     </Route>

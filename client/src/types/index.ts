@@ -1,4 +1,10 @@
-export type Role = "ENCODER" | "SUPERVISOR_ADMIN" | "AUDITOR";
+export type Role =
+  | "ENCODER"
+  | "SUPERVISOR_ADMIN"
+  | "AUDITOR"
+  | "PRODUCTION"
+  | "RECEIVING"
+  | "DELIVERY_OUT";
 export type StockLocation = "ONLINE" | "OFFLINE" | "TOTAL";
 /// Entries are recorded per operating shift, not just per day: Morning
 /// (7am-4pm) and Night (4pm-1am). Night crosses midnight - see

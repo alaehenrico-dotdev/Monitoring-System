@@ -67,6 +67,18 @@ const toLineView = (l: { productId: number; location: string; qty: Prisma.Decima
   note: l.note,
 });
 
+/// Locks the auditor's submission row for the rest of the transaction and returns its current status
+/// (null when there is no row yet). Save and submit both take this lock first, so they run one after
+/// the other: a save can never write into a count that a submit running at the same moment has just
+/// sent, and a submit always sees every line a save before it wrote.
+async function lockSubmission(tx: Prisma.TransactionClient, auditorId: number, entryDate: Date, shift: Shift): Promise<{ id: number; status: SubmissionStatus } | null> {
+  const rows = await tx.$queryRaw<{ id: number; status: SubmissionStatus }[]>`
+    SELECT id, status FROM manual_count_submissions
+    WHERE auditorId = ${auditorId} AND entryDate = ${toDateOnlyString(entryDate)} AND shift = ${shift}
+    FOR UPDATE`;
+  return rows[0] ?? null;
+}
+
 /// What the auditor has so far on this sheet (an empty draft when they have not started).
 export async function getMySubmission(auditorId: number, entryDate: Date, shift: Shift): Promise<MySubmission> {
   const row = await prisma.manualCountSubmission.findUnique({
@@ -90,20 +102,29 @@ export async function saveDraftLines(auditorId: number, entryDate: Date, shift: 
   await assertPeriodOpen(entryDate, shift, prisma, "count");
 
   const productIds = [...new Set(lines.map((l) => l.productId))];
-  const known = await prisma.product.findMany({ where: { id: { in: productIds }, isActive: true }, select: { id: true } });
+  const known = await prisma.product.findMany({ where: { id: { in: productIds } }, select: { id: true, isActive: true } });
   if (known.length !== productIds.length) throw HttpError.badRequest("One of those products is not an active product");
+  // A product deactivated while the auditor was counting: its count is no longer taken (it has left
+  // the auditor's list and the admin's Audit table), but the rest of the batch still saves, and taking
+  // its line back is still allowed. Failing the whole batch instead would leave the phone resending it
+  // forever and the sheet impossible to submit.
+  const inactive = new Set(known.filter((p) => !p.isActive).map((p) => p.id));
 
   // Last write wins within one request: the same product and location twice keeps the later line.
   const byKey = new Map<string, DraftLineInput>();
   for (const l of lines) byKey.set(`${l.location}:${l.productId}`, l);
 
+  let saved = 0;
   await prisma.$transaction(async (tx) => {
     const submission = await tx.manualCountSubmission.upsert({
       where: { auditorId_entryDate_shift: { auditorId, entryDate, shift } },
       create: { auditorId, entryDate, shift },
       update: {},
     });
-    if (submission.status === "SUBMITTED") {
+    // The status is read under the row lock, not from the upsert, so a submit that lands at the same
+    // moment is either fully before this save (refused below) or fully after it (sees these lines).
+    const locked = await lockSubmission(tx, auditorId, entryDate, shift);
+    if ((locked?.status ?? submission.status) === "SUBMITTED") {
       throw HttpError.conflict("This count was already submitted. Ask an admin to reopen it if you need to change it.");
     }
     for (const l of byKey.values()) {
@@ -111,8 +132,11 @@ export async function saveDraftLines(auditorId: number, entryDate: Date, shift: 
       const key = { submissionId_productId_location: { submissionId: submission.id, productId: l.productId, location: l.location } };
       if (l.qty === null && note === null) {
         await tx.manualCountSubmissionLine.deleteMany({ where: { submissionId: submission.id, productId: l.productId, location: l.location } });
+        saved++;
         continue;
       }
+      if (inactive.has(l.productId)) continue;
+      saved++;
       const qty = l.qty === null ? null : Math.round(l.qty * 100) / 100;
       await tx.manualCountSubmissionLine.upsert({
         where: key,
@@ -126,7 +150,7 @@ export async function saveDraftLines(auditorId: number, entryDate: Date, shift: 
 
   // No realtime tick here: a draft changes every second or two while someone counts, and each tick
   // makes every connected screen reload its data. The admin is told when it is submitted or reopened.
-  return { saved: byKey.size, savedAt: new Date().toISOString() };
+  return { saved, savedAt: new Date().toISOString() };
 }
 
 export interface SubmitResult {
@@ -142,6 +166,9 @@ export async function submitMySubmission(auditorId: number, entryDate: Date, shi
   await assertPeriodOpen(entryDate, shift, prisma, "count");
 
   const result = await prisma.$transaction(async (tx) => {
+    // First statement: wait for any save of this sheet that is running to finish, so the lines read
+    // below are the final ones and no save can add to them once this commits.
+    await lockSubmission(tx, auditorId, entryDate, shift);
     const submission = await tx.manualCountSubmission.findUnique({
       where: { auditorId_entryDate_shift: { auditorId, entryDate, shift } },
       include: { lines: { select: { location: true, qty: true } }, auditor: { select: { name: true } } },
@@ -237,10 +264,13 @@ export async function reopenSubmissions(entryDate: Date, shift: Shift, auditorId
     select: { id: true, auditor: { select: { name: true } } },
   });
   if (targets.length === 0) throw HttpError.conflict("None of the chosen counts are submitted, so there is nothing to reopen.");
-  await prisma.manualCountSubmission.updateMany({
-    where: { id: { in: targets.map((t) => t.id) } },
+  // Still only SUBMITTED ones at the moment of writing: one the auditor took back in the meantime is
+  // left as it is (its reopen marker and reason are theirs).
+  const { count } = await prisma.manualCountSubmission.updateMany({
+    where: { id: { in: targets.map((t) => t.id) }, status: "SUBMITTED" },
     data: { status: "DRAFT", reopenedAt: now, reopenedById: actorId ?? null, reopenReason: reason?.trim() ? reason.trim() : null },
   });
+  if (count === 0) throw HttpError.conflict("None of the chosen counts are submitted, so there is nothing to reopen.");
   await logSystemEvent(
     "count_reopened",
     { auditors: targets.map((t) => t.auditor.name), date: toDateOnlyString(entryDate), shift, reason: reason?.trim() || null },
@@ -248,7 +278,7 @@ export async function reopenSubmissions(entryDate: Date, shift: Shift, auditorId
     "UPDATE",
   );
   broadcastRealtimeEvent();
-  return { reopened: targets.length };
+  return { reopened: count };
 }
 
 export interface BlockingDraft {
@@ -313,10 +343,13 @@ export async function editMySubmission(auditorId: number, entryDate: Date, shift
       throw HttpError.conflict("This count was already published, so it can no longer be edited.");
     }
     const now = new Date();
-    await prisma.manualCountSubmission.update({
-      where: { id: row.id },
+    // Only if it is still SUBMITTED: an admin may have reopened it a moment ago, and then the
+    // admin's reopen (and its reason) stands - the auditor just gets the draft back.
+    const { count } = await prisma.manualCountSubmission.updateMany({
+      where: { id: row.id, status: "SUBMITTED" },
       data: { status: "DRAFT", reopenedAt: now, reopenedById: auditorId, reopenReason: "The auditor is editing their submitted count." },
     });
+    if (count === 0) return getMySubmission(auditorId, entryDate, shift);
     await logSystemEvent("count_reopened", { auditors: [row.auditor.name], date: toDateOnlyString(entryDate), shift, reason: "edited by the auditor" }, auditorId, "UPDATE");
     broadcastRealtimeEvent();
     return { status: "DRAFT", submittedAt: row.submittedAt?.toISOString() ?? null, reopenedAt: now.toISOString(), reopenReason: "The auditor is editing their submitted count.", lines: row.lines.map(toLineView) };

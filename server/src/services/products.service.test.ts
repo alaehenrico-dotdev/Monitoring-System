@@ -20,7 +20,7 @@ vi.mock("./changeLog.service", () => ({
 }));
 const tx = vi.hoisted(() => ({ product: { findMany: vi.fn(), create: vi.fn(), update: vi.fn() } }));
 vi.mock("../lib/prisma", () => ({ prisma: {}, serializableTransaction: (fn: (t: unknown) => unknown) => fn(tx) }));
-vi.mock("../lib/realtime", () => ({ broadcastRealtimeEvent: vi.fn() }));
+vi.mock("../lib/realtime", () => ({ broadcastRealtimeEvent: vi.fn(), SCOPES: new Proxy({}, { get: () => [] }) }));
 
 import { productRepository } from "../repositories/productRepository";
 import { recordChange } from "./changeLog.service";

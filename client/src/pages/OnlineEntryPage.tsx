@@ -69,6 +69,7 @@ import {
 } from "../hooks/useGridView";
 import { formatDateDisplay, formatDateLong } from "../utils/dateFormat";
 import { downloadTablePdf } from "../utils/tablePdf";
+import { downloadTableXlsx } from "../utils/tableXlsx";
 import { filterNotes, pdfFileName, stockGridSection } from "../utils/pdfTables";
 import {
   getCurrentShiftAndDate,
@@ -676,6 +677,24 @@ export function OnlineEntryPage() {
     }
   }
 
+  // The same grid as the PDF, as a formatted .xlsx workbook.
+  const excelAction = useBusyAction();
+
+  async function handleExcel() {
+    if (!visibleRows || pendingCount > 0) return;
+    try {
+      downloadTableXlsx({
+        filename: pdfFileName("online-stock", date, shift),
+        title: "Daily Online Stock Monitoring",
+        subtitle: `${formatDateDisplay(date)} - ${shiftWithWord(shift)}`,
+        notes: filterNotes({ category: categoryFilter, query }),
+        sections: [stockGridSection(visibleRows, columnsWithExtras(columns, shownExtras, extraLabels.names))],
+      });
+    } catch (e) {
+      setError(e instanceof Error ? `Excel export failed: ${e.message}` : "Excel export failed");
+    }
+  }
+
   // What the Save review dialog lists; only worked out while it is open.
   const saveReviewItems = showPreview ? describePendingChanges(rows, pending, previewColumns) : [];
 
@@ -764,6 +783,7 @@ export function OnlineEntryPage() {
           onZoomChange={setZoom}
           pdfBusy={pdfAction.busy}
           onPdf={() => void pdfAction.run(handlePdf)}
+          onExcel={() => void excelAction.run(handleExcel)}
           dayLock={dayLock}
           splitDay={splitDayView}
           onFinished={dayLock.refresh}

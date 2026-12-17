@@ -61,6 +61,8 @@ export function RowGlowScroll({
   // pointer moves away, e.g. to reach for the keyboard.
   const focusedRowRef = useRef<Element | null>(null);
   const [focusRing, setFocusRing] = useState<RingRect | null>(null);
+  const focusedCellRef = useRef<Element | null>(null);
+  const [colRing, setColRing] = useState<RingRect | null>(null);
 
   // Content-coordinate space (this container's own scroll position baked
   // in), not viewport coordinates - that's what lets a ring live as a normal
@@ -68,11 +70,10 @@ export function RowGlowScroll({
   // see .ae-table-scroll in index.css) container and scroll together with
   // the table for free, the same way any other in-flow content would,
   // rather than needing its own scroll listener to stay lined up.
-  const rectOf = useCallback((row: Element | null): RingRect | null => {
+  const rectFrom = useCallback((rowRect: DOMRect | null): RingRect | null => {
     const scrollEl = scrollRef.current;
-    if (!scrollEl || !row) return null;
+    if (!scrollEl || !rowRect) return null;
     const scrollRect = scrollEl.getBoundingClientRect();
-    const rowRect = row.getBoundingClientRect();
     // ZoomControl.tsx applies CSS `zoom` to an ancestor of this container
     // (.ae-grid-fill), not to this container itself. getBoundingClientRect()
     // reports real on-screen pixels, already multiplied by that ancestor
@@ -105,6 +106,28 @@ export function RowGlowScroll({
       height: rowRect.height / zoomFactor,
     };
   }, []);
+
+  const rectOf = useCallback(
+    (row: Element | null): RingRect | null =>
+      row ? rectFrom(row.getBoundingClientRect()) : null,
+    [rectFrom],
+  );
+
+  // The selected column: the clicked/focused cell's own horizontal extent,
+  // stretched over the full height of its table. Cells that span columns
+  // (category bars, subtotal labels) don't belong to one column, so they
+  // select none.
+  const colRectOf = useCallback(
+    (cell: Element | null): RingRect | null => {
+      if (!cell || (cell as HTMLTableCellElement).colSpan > 1) return null;
+      const table = cell.closest("table");
+      if (!table) return null;
+      const c = cell.getBoundingClientRect();
+      const t = table.getBoundingClientRect();
+      return rectFrom(new DOMRect(c.left, t.top, c.width, t.height));
+    },
+    [rectFrom],
+  );
 
   const measure = useCallback(
     (row: Element | null) => setRing(rectOf(row)),
@@ -153,9 +176,18 @@ export function RowGlowScroll({
     }
   }
 
+  function pinCell(target: Element) {
+    if (isPhoneView()) return;
+    const cell = target.closest("tbody td");
+    if (!cell || cell === focusedCellRef.current) return;
+    focusedCellRef.current = cell;
+    setColRing(colRectOf(cell));
+  }
+
   function handleClick(e: ReactMouseEvent<HTMLDivElement>) {
     const row = (e.target as Element).closest("tbody tr");
     pinRow(row);
+    pinCell(e.target as Element);
   }
 
   // Keyboard-driven cell navigation (StockGrid's handleKeyDown moves focus
@@ -169,6 +201,7 @@ export function RowGlowScroll({
   function handleFocus(e: ReactFocusEvent<HTMLDivElement>) {
     const row = (e.target as Element).closest("tbody tr");
     if (row) pinRow(row);
+    pinCell(e.target as Element);
   }
 
   // Restores whatever row was focused last time, on mount and whenever
@@ -233,7 +266,7 @@ export function RowGlowScroll({
   // fire for, like the Excel-style zoom control (ZoomControl.tsx) rescaling
   // the table via CSS `zoom`.
   useEffect(() => {
-    if (!focusRing) return;
+    if (!focusRing && !colRing) return;
     const scrollEl = scrollRef.current;
     if (!scrollEl) return;
     const observer = new ResizeObserver(() => {
@@ -242,10 +275,12 @@ export function RowGlowScroll({
       // out from under it) - drop the outline rather than leave it pinned
       // to a stale, invisible element.
       setFocusRing(row?.isConnected ? rectOf(row) : null);
+      const cell = focusedCellRef.current;
+      setColRing(cell?.isConnected ? colRectOf(cell) : null);
     });
     observer.observe(scrollEl);
     return () => observer.disconnect();
-  }, [focusRing, rectOf]);
+  }, [focusRing, colRing, rectOf, colRectOf]);
 
   return (
     <div
@@ -257,6 +292,18 @@ export function RowGlowScroll({
       onFocus={handleFocus}
     >
       {children}
+      {colRing && (
+        <div
+          aria-hidden
+          className="ae-col-focus"
+          style={{
+            top: colRing.top,
+            left: colRing.left,
+            width: colRing.width,
+            height: colRing.height,
+          }}
+        />
+      )}
       {focusRing && (
         <div
           aria-hidden

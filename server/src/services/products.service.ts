@@ -3,7 +3,7 @@ import { HttpError } from "../utils/HttpError";
 import { serializableTransaction } from "../lib/prisma";
 import { strictKey } from "../utils/strictKey";
 import { normalizeProductName } from "../utils/productName";
-import { broadcastRealtimeEvent } from "../lib/realtime";
+import { broadcastRealtimeEvent, SCOPES } from "../lib/realtime";
 import { logSystemEvent, recordChange } from "./changeLog.service";
 
 export async function listProducts(includeInactive = false) {
@@ -70,7 +70,7 @@ export async function createProduct(
   });
 
   productRepository.invalidateCache();
-  broadcastRealtimeEvent();
+  broadcastRealtimeEvent(SCOPES.products);
   return product;
 }
 
@@ -121,7 +121,7 @@ export async function deleteProductPermanently(id: number, changedById?: number)
   }
   await productRepository.delete(id);
   await recordChange({ tableName: "products", recordId: id, action: "DELETE", changedById, oldValue: existing });
-  broadcastRealtimeEvent();
+  broadcastRealtimeEvent(SCOPES.products);
   return { id };
 }
 
@@ -163,7 +163,7 @@ export async function reorderProducts(orderedIds: number[], userId?: number) {
   productRepository.invalidateCache();
   if (moved > 0) {
     await logSystemEvent("product_reorder", { moved }, userId ?? null, "UPDATE");
-    broadcastRealtimeEvent();
+    broadcastRealtimeEvent(SCOPES.products);
   }
   return { moved, total: orderedIds.length };
 }

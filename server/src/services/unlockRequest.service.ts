@@ -2,7 +2,7 @@ import { Shift, StockLocation } from "@prisma/client";
 import { prisma, type Db } from "../lib/prisma";
 import { HttpError } from "../utils/HttpError";
 import { toDateOnlyString } from "../utils/date";
-import { broadcastRealtimeEvent } from "../lib/realtime";
+import { broadcastRealtimeEvent, SCOPES } from "../lib/realtime";
 import { logSystemEvent } from "./changeLog.service";
 import { findUnfinishedEarlierPeriod, isSideLocked, type EntryLocation } from "./dayLock.service";
 import { getEntryRules } from "./appSettings.service";
@@ -87,7 +87,7 @@ export async function requestUnlock(
     select: { id: true, reason: true, requestedAt: true },
   });
   await logSystemEvent("unlock_request", { location, date: toDateOnlyString(entryDate), shift, reason }, userId ?? null);
-  broadcastRealtimeEvent();
+  broadcastRealtimeEvent(SCOPES.adminQueue);
   return { ...created, alreadyRequested: false };
 }
 

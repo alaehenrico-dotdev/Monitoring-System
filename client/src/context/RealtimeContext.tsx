@@ -3,6 +3,7 @@ import { getToken, getWsUrl } from "../api/http";
 import { useAuth } from "./AuthContext";
 import { notify } from "../utils/notify";
 import { setConnecting } from "../utils/activity";
+import { clearAllTabBadges, markTabsNew } from "../utils/tabBadges";
 
 const BASE_RECONNECT_MS = 1000;
 const MAX_RECONNECT_MS = 30000;
@@ -75,6 +76,8 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
             return;
           }
           if (msg?.type !== "data-changed") return;
+          // Light a dot on the tabs this change touched (never the page being viewed).
+          if (Array.isArray(msg.scopes)) markTabsNew(msg.scopes.filter((s: unknown): s is string => typeof s === "string"), window.location.pathname);
         } catch {
           return;
         }
@@ -108,6 +111,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
+      clearAllTabBadges();
       document.removeEventListener("visibilitychange", onVisibilityChange);
       closedByEffect = true;
       clearTimeout(beamTimer);

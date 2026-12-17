@@ -8,7 +8,7 @@ import { logSystemEvent, recordChange } from "./changeLog.service";
 import { recordReportHistoryIn } from "./reportHistory.service";
 import { assertPeriodOpen, isLockedForCarry } from "./dayLock.service";
 import { holdStaleOpening } from "./staleOpening.service";
-import { broadcastRealtimeEvent } from "../lib/realtime";
+import { broadcastRealtimeEvent, SCOPES } from "../lib/realtime";
 import {
   calculateOfflineRemaining,
   calculateOfflineStock,
@@ -74,7 +74,7 @@ export async function saveManualCount(
     const saved = await prisma.$transaction((tx) =>
       saveManualCount(productId, entryDate, shift, location, manualCount, userId, importBatchId, tx),
     );
-    broadcastRealtimeEvent();
+    broadcastRealtimeEvent(SCOPES.audit);
     return saved;
   }
 
@@ -141,7 +141,7 @@ export async function deleteManualCount(
 ): Promise<boolean> {
   if (!db) {
     const deleted = await prisma.$transaction((tx) => deleteManualCount(productId, entryDate, shift, location, userId, tx));
-    if (deleted) broadcastRealtimeEvent();
+    if (deleted) broadcastRealtimeEvent(SCOPES.audit);
     return deleted;
   }
 
@@ -604,7 +604,7 @@ export async function publishManualCounts(entryDate: Date, shift: Shift, userId?
     },
     { timeout: 120_000, maxWait: 10_000 },
   );
-  broadcastRealtimeEvent();
+  broadcastRealtimeEvent(SCOPES.audit);
   return result;
 }
 /// One row of a published audit, as it was released.
@@ -756,7 +756,7 @@ export async function revertAuditSnapshot(id: number, reason: string, userId?: n
     userId ?? null,
     "UPDATE",
   );
-  broadcastRealtimeEvent();
+  broadcastRealtimeEvent(SCOPES.audit);
   return { snapshotId: id, reverted: result.reverted, keptManual: result.keptManual, heldLocked: result.heldLocked };
 }
 
@@ -785,7 +785,7 @@ export async function setCountRemarks(
     await recordChange({ tableName: TABLE, recordId: existing.id, action: "UPDATE", changedById: userId, oldValue: existing, newValue: updated }, tx);
     return updated;
   });
-  broadcastRealtimeEvent();
+  broadcastRealtimeEvent(SCOPES.audit);
   return saved;
 }
 

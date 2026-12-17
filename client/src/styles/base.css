@@ -100,7 +100,7 @@
      family as --ae-toolbar-border/the ring sweep, at an alpha that tints a
      row clearly against --ae-row-hover without hiding the numbers/inputs
      it's drawn on top of. */
-  --ae-row-focus-bg: rgba(245, 192, 0, 0.16);
+  --ae-row-focus-bg: rgba(0, 0, 0, 0.05); /* white tint doesn't show on paper, so light theme uses a neutral shade */
   --ae-warning-bg: #f7e7c2;
   --ae-warning-text: #8a6800;
   --ae-header-bg: #e7dfc9;
@@ -225,7 +225,7 @@
   --ae-colh-b: #0a0a0a;
   /* More opaque than the light-theme value - the same alpha reads noticeably
      fainter against these dark surfaces. */
-  --ae-row-focus-bg: rgba(245, 192, 0, 0.22);
+  --ae-row-focus-bg: rgba(255, 255, 255, 0.08);
   --ae-warning-bg: #2b2306;
   --ae-warning-text: #fdd023;
   --ae-header-bg: #2a2a2a;
@@ -394,7 +394,7 @@ table input[type="number"] {
 .ae-table th {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 4;
   text-align: left;
   padding: 5px 6px 2px;
   line-height: 19px;
@@ -415,7 +415,7 @@ table input[type="number"] {
   /* Mixed from the text colour, not --ae-border: that token is nearly the
      header's own fill (a faint edge by design) and the line vanished. The text
      colour flips with light/dark, so the line contrasts in both. */
-  border-right: 1px solid color-mix(in srgb, var(--ae-text) 38%, transparent);
+  border-right: 0.5px solid color-mix(in srgb, var(--ae-text) 38%, transparent);
 }
 /* Body cells: a soft hairline between rows instead of bare stacked fills. */
 .ae-table td {
@@ -590,7 +590,7 @@ table input[type="number"] {
   margin-bottom: 8px;
   padding: 6px 8px;
   font-size: calc(13px * var(--ae-fs, 1));
-  border: 1px solid var(--ae-border);
+  border: 0.5px solid var(--ae-border);
   border-radius: 4px;
   background: var(--ae-row-selected-bg);
 }
@@ -614,10 +614,10 @@ table input[type="number"] {
    line color derived from the theme text so it shows on the pink tint in
    both light and dark mode. */
 .ae-table .ae-extra-col {
-  border-right: 1px solid color-mix(in srgb, var(--ae-text) 30%, transparent);
+  border-right: 0.5px solid color-mix(in srgb, var(--ae-text) 30%, transparent);
 }
 .ae-table .ae-extra-col--first {
-  border-left: 1px solid color-mix(in srgb, var(--ae-text) 30%, transparent);
+  border-left: 0.5px solid color-mix(in srgb, var(--ae-text) 30%, transparent);
 }
 /* Text input filling a spare column's whole header cell (StockGrid). No box
    of its own - the pink header shows through, so it reads as the header
@@ -718,11 +718,21 @@ table input[type="number"] {
   /* Same z-index as .ae-row-ring (not the sticky header's 1) - stays under
      the header rather than painting over it if a focused row ever scrolls
      to sit right at the header's edge. */
-  z-index: 0;
+  z-index: 3; /* above the sticky SKU/Product cells (z 2), below the header (z 4) so the whole row tints */
   box-sizing: border-box;
   background-color: var(--ae-row-focus-bg);
-  border: 1px solid var(--ae-toolbar-border);
+  border: 0.5px solid color-mix(in srgb, var(--ae-text) 22%, transparent);
   border-radius: 2px;
+  pointer-events: none;
+}
+
+/* The selected column (RowGlowScroll) - same translucent tint as the row, no
+   outline, so the clicked cell reads as the crosshair of the two. */
+.ae-col-focus {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+  background-color: var(--ae-row-focus-bg);
   pointer-events: none;
 }
 
@@ -1224,7 +1234,7 @@ table input[type="number"] {
   width: 30px;
   height: 30px;
   padding: 0;
-  border: 1px solid transparent;
+  border: 0.5px solid transparent;
   border-radius: 50%;
   background: transparent;
   color: #f5c000;
@@ -1266,7 +1276,7 @@ table input[type="number"] {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid transparent;
+  border: 0.5px solid transparent;
   border-radius: 50%;
   background: transparent;
   color: inherit;
@@ -1307,7 +1317,7 @@ table input[type="number"] {
 }
 .ae-datepicker-month {
   padding: 12px 0;
-  border: 1px solid transparent;
+  border: 0.5px solid transparent;
   border-radius: 6px;
   background: transparent;
   color: inherit;
@@ -1345,7 +1355,7 @@ table input[type="number"] {
 .ae-datepicker-today {
   flex-shrink: 0;
   padding: 4px 12px;
-  border: 1px solid #d4a000;
+  border: 0.5px solid #d4a000;
   border-radius: 6px;
   background: transparent;
   color: #d4a000;
@@ -1507,14 +1517,14 @@ table input[type="number"] {
   -moz-appearance: none;
   padding-right: 30px;
   cursor: pointer;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%238B6A1E' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%238B6A1E' stroke-width='1.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
   background-size: 11px;
 }
 .ae-select:disabled {
   cursor: not-allowed;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%238a8272' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%238a8272' stroke-width='1.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 .ae-btn {
@@ -1525,7 +1535,7 @@ table input[type="number"] {
   padding: 8px 16px;
   border-radius: 6px;
   cursor: pointer;
-  border: 1px solid transparent;
+  border: 0.5px solid transparent;
   transition:
     background-color var(--ae-dur-micro) ease-out,
     border-color var(--ae-dur-micro) ease-out,
@@ -1593,7 +1603,7 @@ table input[type="number"] {
   gap: 2px;
   margin-bottom: 24px;
   padding-bottom: 6px; /* room for the glow */
-  border-bottom: 1px solid var(--ae-glass-divider);
+  border-bottom: 0.5px solid var(--ae-glass-divider);
 }
 .ae-subtab {
   position: relative;

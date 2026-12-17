@@ -59,7 +59,7 @@
 :root[data-ui="glass"] .ae-page-header {
   -webkit-backdrop-filter: blur(22px) saturate(170%);
   backdrop-filter: blur(22px) saturate(170%);
-  border: 1px solid var(--ae-gl-edge);
+  border: 0.5px solid var(--ae-gl-edge);
   border-radius: calc(var(--ae-gl-r) + 2px);
   box-shadow: var(--ae-gl-shadow);
 }
@@ -114,14 +114,14 @@
 :root[data-ui="glass"] .ae-dash-stat {
   -webkit-backdrop-filter: var(--ae-glass-blur);
   backdrop-filter: var(--ae-glass-blur);
-  border: 1px solid var(--ae-gl-edge);
+  border: 0.5px solid var(--ae-gl-edge);
   border-radius: var(--ae-gl-r);
   box-shadow: var(--ae-gl-shadow);
 }
 /* Table frames: the glass edge and shape, no blur of their own (see above). */
 :root[data-ui="glass"] .ae-table-scroll,
 :root[data-ui="glass"] .ae-table-wrap {
-  border: 1px solid var(--ae-gl-edge);
+  border: 0.5px solid var(--ae-gl-edge);
   border-radius: var(--ae-gl-r);
   box-shadow: var(--ae-gl-shadow);
 }
@@ -130,7 +130,7 @@
 }
 :root[data-ui="glass"] .ae-btn {
   border-radius: var(--ae-gl-r-ctl);
-  border: 1px solid rgba(255, 255, 255, 0.45);
+  border: 0.5px solid rgba(255, 255, 255, 0.45);
 }
 :root[data-ui="glass"] .ae-btn-primary {
   background: rgba(193, 39, 45, 0.84);
@@ -151,7 +151,7 @@
 :root[data-ui="glass"] .ae-input:not(.ae-input-cell),
 :root[data-ui="glass"] .ae-select {
   background: rgba(255, 255, 255, 0.5);
-  border: 1px solid var(--ae-gl-edge);
+  border: 0.5px solid var(--ae-gl-edge);
   border-radius: var(--ae-gl-r-ctl);
 }
 :root[data-ui="glass"][data-theme="dark"] .ae-input:not(.ae-input-cell),
@@ -162,7 +162,7 @@
   background: rgba(255, 255, 255, 0.78);
   -webkit-backdrop-filter: blur(28px) saturate(190%);
   backdrop-filter: blur(28px) saturate(190%);
-  border: 1px solid var(--ae-gl-edge);
+  border: 0.5px solid var(--ae-gl-edge);
   border-radius: var(--ae-gl-r-dlg);
   box-shadow: 0 20px 60px rgba(60, 40, 0, 0.35);
 }
@@ -175,7 +175,7 @@
 :root[data-ui="glass"] .ae-modal-header {
   background: rgba(245, 192, 0, 0.3);
   color: var(--ae-text);
-  border-bottom: 1px solid var(--ae-gl-edge) !important;
+  border-bottom: 0.5px solid var(--ae-gl-edge) !important;
 }
 :root[data-ui="glass"] .ae-modal-header h3,
 :root[data-ui="glass"] .ae-modal-header button {
@@ -319,7 +319,7 @@
   background: var(--ae-glass-bg);
   -webkit-backdrop-filter: blur(12px) saturate(150%);
   backdrop-filter: blur(12px) saturate(150%);
-  border: 1px solid var(--ae-gl-edge);
+  border: 0.5px solid var(--ae-gl-edge);
   border-radius: calc(var(--ae-gl-r) - 4px);
   box-shadow: var(--ae-gl-shadow);
 }
@@ -329,7 +329,7 @@
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.46), rgba(255, 255, 255, 0.22));
   -webkit-backdrop-filter: var(--ae-glass-blur);
   backdrop-filter: var(--ae-glass-blur);
-  border: 1px solid var(--ae-gl-edge);
+  border: 0.5px solid var(--ae-gl-edge);
   border-radius: var(--ae-gl-r);
   box-shadow: var(--ae-gl-shadow);
 }
@@ -384,7 +384,7 @@
 :root:root:root[data-phone="true"][data-ui="glass"] .ae-bottomnav-menu {
   background-color: rgba(255, 255, 255, 0.78);
   background-image: var(--ae-gl-sheen);
-  border: 1px solid var(--ae-gl-edge);
+  border: 0.5px solid var(--ae-gl-edge);
   border-radius: calc(var(--ae-gl-r) - 4px);
   -webkit-backdrop-filter: blur(26px) saturate(190%) !important;
   backdrop-filter: blur(26px) saturate(190%) !important;

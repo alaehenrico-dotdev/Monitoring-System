@@ -103,7 +103,7 @@
   backdrop-filter: none;
   color: var(--ae-text);
   border: 0;
-  border-bottom: 1px solid var(--ae-border);
+  border-bottom: 0.5px solid var(--ae-border);
   border-radius: 0;
   box-shadow: none;
 }
@@ -199,7 +199,7 @@
   color: var(--ae-text-muted);
   font-weight: 500;
   background: transparent;
-  border: 1px solid transparent;
+  border: 0.5px solid transparent;
   border-bottom: 0;
   border-radius: 4px 4px 0 0;
 }
@@ -239,7 +239,7 @@
   margin-left: -10px;
   padding: 0 9px;
   background: var(--ae-bg);
-  border: 1px solid var(--ae-st-gold);
+  border: 0.5px solid var(--ae-st-gold);
   border-bottom: 0;
   border-radius: 4px 4px 0 0;
   box-shadow: none;
@@ -285,7 +285,7 @@
   left: var(--ae-head-left, 6px);
   right: var(--ae-head-right, 6px);
   bottom: 8px;
-  border: 1px solid var(--ae-st-gold);
+  border: 0.5px solid var(--ae-st-gold);
   border-top: 0;
   border-radius: 0 0 4px 4px;
 }
@@ -333,7 +333,7 @@
   background: transparent;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  border: 1px solid var(--ae-border);
+  border: 0.5px solid var(--ae-border);
   border-radius: 2px;
   box-shadow: none;
 }
@@ -349,7 +349,7 @@
   background: transparent;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  border: 1px solid var(--ae-border);
+  border: 0.5px solid var(--ae-border);
   border-radius: 2px;
   box-shadow: none;
 }
@@ -439,7 +439,7 @@
 :root[data-ui="studio"] .ae-btn-ghost,
 :root[data-ui="studio"] .ae-btn-solid {
   background: transparent;
-  border: 1px solid var(--ae-border-strong);
+  border: 0.5px solid var(--ae-border-strong);
   color: var(--ae-text);
 }
 :root[data-ui="studio"] .ae-btn-secondary:hover:not(:disabled),
@@ -454,7 +454,7 @@
 :root[data-ui="studio"] .ae-input:not(.ae-input-cell),
 :root[data-ui="studio"] .ae-select {
   background: transparent;
-  border: 1px solid var(--ae-border-strong);
+  border: 0.5px solid var(--ae-border-strong);
   border-radius: 3px;
   box-shadow: none;
 }
@@ -465,7 +465,7 @@
 /* ---- Dialogs: a plain sheet with a hairline header ----------------------- */
 :root[data-ui="studio"] .ae-modal-panel {
   background: var(--ae-surface);
-  border: 1px solid var(--ae-border);
+  border: 0.5px solid var(--ae-border);
   border-radius: 4px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
 }
@@ -475,7 +475,7 @@
 :root[data-ui="studio"] .ae-modal-header {
   background: transparent;
   color: var(--ae-text);
-  border-bottom: 1px solid var(--ae-border) !important;
+  border-bottom: 0.5px solid var(--ae-border) !important;
 }
 :root[data-ui="studio"] .ae-modal-header h3,
 :root[data-ui="studio"] .ae-modal-header button {
@@ -486,7 +486,7 @@
 /* Entry-start date dialog: flat and hairline. */
 :root[data-ui="studio"] .ae-startconfirm-date {
   background: var(--ae-bg-alt);
-  border: 1px solid var(--ae-hairline);
+  border: 0.5px solid var(--ae-hairline);
   border-radius: 2px;
 }
 :root[data-ui="studio"] .ae-startconfirm-day {

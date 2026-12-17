@@ -29,6 +29,8 @@ interface NumberCellInputProps {
   onFocus?: () => void;
   onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void;
   step?: number;
+  /** Accept Excel-style entries like "4+2" or "+2" (renders a text input). */
+  formula?: boolean;
   className?: string;
   style?: CSSProperties;
   "data-cell"?: string;
@@ -54,7 +56,7 @@ interface NumberCellInputProps {
  * These replacement buttons only ever run onChange - never onBlur's commit
  * directly - so a click steps the draft value exactly like typing would.
  */
-export function NumberCellInput({ value, onChange, onBlur, onFocus, onKeyDown, step = 1, className = "", style, onMouseEnter, onMouseLeave, ...rest }: NumberCellInputProps) {
+export function NumberCellInput({ value, onChange, onBlur, onFocus, onKeyDown, step = 1, formula = false, className = "", style, onMouseEnter, onMouseLeave, ...rest }: NumberCellInputProps) {
   function stepBy(delta: number) {
     onChange(String((Number(value) || 0) + delta));
   }
@@ -62,7 +64,11 @@ export function NumberCellInput({ value, onChange, onBlur, onFocus, onKeyDown, s
     <span className="ae-number-cell" style={style} onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave}>
       <input
         className={`ae-input ae-input-cell ${className}`.trim()}
-        type="number"
+        // A native number input refuses "+", so a formula cell is a text input
+        // with the numeric keypad hint instead.
+        type={formula ? "text" : "number"}
+        inputMode={formula ? "decimal" : undefined}
+        autoComplete={formula ? "off" : undefined}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onFocus={(e) => {

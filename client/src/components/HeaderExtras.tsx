@@ -8,6 +8,7 @@ import { HeaderCalculator } from "./Calculator";
 import { useReadOnlyPhone } from "../hooks/useReadOnlyPhone";
 import { useAiAvailable } from "../hooks/useAiAvailable";
 import { useOptionalAuth } from "../context/AuthContext";
+import { isMovementRole } from "../config/navigation";
 
 /// Clock + dark-mode toggle, sitting at the right end of the header's title
 /// row (PageHeader.tsx) so they're vertically centered on the h2, rather than sitting among that page's own toolbar
@@ -55,7 +56,7 @@ export function HeaderExtras() {
         {ai && !phone && <span className="ae-hsb-label">Search</span>}
       </button>
       <AlertBell />
-      {role !== "AUDITOR" && <HeaderCalculator />}
+      {role !== "AUDITOR" && !isMovementRole(role) && <HeaderCalculator />}
       {!phone && <TypingPractice />}
       <LiveClock />
       <ThemeToggle />

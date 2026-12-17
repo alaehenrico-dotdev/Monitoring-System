@@ -8,7 +8,7 @@ const prismaMock = vi.hoisted(() => ({
 }));
 vi.mock("../lib/prisma", () => ({ prisma: prismaMock }));
 vi.mock("./changeLog.service", () => ({ recordChange: vi.fn() }));
-vi.mock("../lib/realtime", () => ({ broadcastRealtimeEvent: vi.fn() }));
+vi.mock("../lib/realtime", () => ({ broadcastRealtimeEvent: vi.fn(), SCOPES: new Proxy({}, { get: () => [] }) }));
 const rules = vi.hoisted(() => ({ requireEarlierDaysFinished: true, useShifts: true }));
 vi.mock("./appSettings.service", () => ({ getEntryRules: vi.fn(async () => ({ ...rules })) }));
 

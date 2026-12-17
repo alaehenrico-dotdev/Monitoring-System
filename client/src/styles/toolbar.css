@@ -418,7 +418,7 @@
 .ae-toolbar .ae-segment-group {
   height: var(--tb-h);
   background: var(--tb-field-bg);
-  border: 1px solid var(--tb-hairline);
+  border: 0.5px solid var(--tb-hairline);
   border-radius: var(--tb-radius);
   transition: gap 220ms ease;
 }
@@ -1476,4 +1476,32 @@
 .ae-mb-filters :is(.ae-select-trigger, .ae-date-trigger, .ae-input, .ae-select):is(:focus-visible, [aria-expanded="true"]),
 .ae-datestep :is(.ae-mb-btn, .ae-date-trigger, .ae-input):focus-visible {
   box-shadow: none !important;
+}
+
+/* "Something new" dot on a header tab (utils/tabBadges.ts). One rule for every theme: it sits
+   at the label's top-right corner and takes its colour from the theme's own accent. */
+.ae-header-tab-dot {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ae-glass-accent, #f5c000);
+  box-shadow: 0 0 0 1.5px var(--ae-surface, #1c1c1c);
+  pointer-events: none;
+  animation: ae-tab-dot-in 220ms ease-out;
+}
+@keyframes ae-tab-dot-in {
+  from {
+    transform: scale(0);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ae-header-tab-dot {
+    animation: none;
+  }
 }

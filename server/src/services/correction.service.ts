@@ -9,7 +9,7 @@ import { saveOfflineEntry } from "./dailyOfflineStock.service";
 import { propagateOpeningStock, saveManualCount } from "./manualCounts.service";
 import { STALE_OPENING_FIELD } from "./staleOpening.service";
 import { refreshFrozenSnapshots } from "./snapshotRefresh.service";
-import { broadcastRealtimeEvent } from "../lib/realtime";
+import { broadcastRealtimeEvent, SCOPES } from "../lib/realtime";
 import { previousPeriod } from "../utils/shift";
 import { toDateOnlyString } from "../utils/date";
 
@@ -109,7 +109,7 @@ async function applyStaleOpening(tableName: string, recordId: number, snap: Reco
       }),
     { timeout: 60_000 },
   );
-  broadcastRealtimeEvent();
+  broadcastRealtimeEvent(SCOPES.corrections);
 }
 
 /// Applies the figure through the normal save service - same validation, same

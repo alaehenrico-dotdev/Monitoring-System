@@ -20,7 +20,7 @@ vi.mock("../lib/cache", () => ({
 import { verifyToken } from "../utils/jwt";
 import { userRepository } from "../repositories/userRepository";
 import { getOrSet, invalidate } from "../lib/cache";
-import { auditorMayCall, authenticate } from "./auth";
+import { auditorMayCall, authenticate, movementRoleMayCall } from "./auth";
 
 const decodedUser = { id: 1, username: "alice", name: "Alice", role: "SUPERVISOR_ADMIN" as const };
 
@@ -245,5 +245,58 @@ describe("auditor access to their own count submission", () => {
     expect(auditorMayCall("POST", "/api/count-submissions/reopen")).toBe(false);
     expect(auditorMayCall("GET", "/api/count-submissions/mine-other")).toBe(false);
     expect(auditorMayCall("GET", "/api/count-submissions/minefield/x")).toBe(false);
+  });
+});
+
+describe("movement-role accounts (Production, Receiving, Delivery Out)", () => {
+  const callAs = async (role: "PRODUCTION" | "RECEIVING" | "DELIVERY_OUT", method: string, originalUrl: string) => {
+    vi.mocked(verifyToken).mockReturnValue({ id: 9, username: "x", name: "X", role });
+    vi.mocked(userRepository.findStatus).mockResolvedValue({ isActive: true, role, tokenVersion: 0, mustChangePassword: false } as never);
+    const req = { headers: { authorization: "Bearer t" }, method, originalUrl } as unknown as Request;
+    const next = vi.fn();
+    authenticate(req, {} as Response, next as NextFunction);
+    await vi.waitFor(() => expect(next).toHaveBeenCalled());
+    return next.mock.calls[0][0];
+  };
+
+  it("lets each role sign in state, change its password and load the app shell", async () => {
+    for (const role of ["PRODUCTION", "RECEIVING", "DELIVERY_OUT"] as const) {
+      expect(await callAs(role, "GET", "/api/auth/me")).toBeUndefined();
+      expect(await callAs(role, "POST", "/api/auth/change-password")).toBeUndefined();
+      expect(await callAs(role, "GET", "/api/app-settings/shift-mode")).toBeUndefined();
+      expect(await callAs(role, "GET", "/api/products")).toBeUndefined();
+    }
+  });
+
+  it("refuses every data route, including the ones that only require a login", async () => {
+    for (const role of ["PRODUCTION", "RECEIVING", "DELIVERY_OUT"] as const) {
+      for (const [method, url] of [
+        // Production alone may read the consolidated list (its Critical Stocks tab).
+        ...(role === "PRODUCTION" ? [] : ([["GET", "/api/total-stocks"]] as const)),
+        ["GET", "/api/online-stock"],
+        ["PUT", "/api/online-stock/1"],
+        ["GET", "/api/manual-counts/variance-report"],
+        ["GET", "/api/pending-releases"],
+        ["POST", "/api/products"],
+      ] as const) {
+        const err = await callAs(role, method, url);
+        expect(err, `${role} ${method} ${url}`).toBeInstanceOf(HttpError);
+        expect(err.status).toBe(403);
+      }
+    }
+  });
+});
+
+describe("movementRoleMayCall: each role's own endpoints", () => {
+  it("gives Production its entry endpoints and nobody else's", () => {
+    expect(movementRoleMayCall("PRODUCTION", "POST", "/api/role-entries")).toBe(true);
+    expect(movementRoleMayCall("PRODUCTION", "GET", "/api/role-entries/mine?date=2026-11-28&shift=NIGHT")).toBe(true);
+    expect(movementRoleMayCall("PRODUCTION", "GET", "/api/role-entries-export")).toBe(false);
+    expect(movementRoleMayCall("PRODUCTION", "GET", "/api/total-stocks?date=2026-11-28")).toBe(true);
+    expect(movementRoleMayCall("PRODUCTION", "GET", "/api/total-stocks/daily-out")).toBe(false);
+    expect(movementRoleMayCall("PRODUCTION", "POST", "/api/total-stocks")).toBe(false);
+    expect(movementRoleMayCall("RECEIVING", "GET", "/api/total-stocks")).toBe(false);
+    expect(movementRoleMayCall("RECEIVING", "POST", "/api/role-entries")).toBe(false);
+    expect(movementRoleMayCall("DELIVERY_OUT", "GET", "/api/role-entries/mine")).toBe(false);
   });
 });

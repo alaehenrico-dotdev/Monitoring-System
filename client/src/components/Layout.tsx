@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
-import { phoneNavPages } from "../config/navigation";
+import { isMovementRole, phoneNavPages } from "../config/navigation";
 import { Sidebar } from "./Sidebar";
 import { BackToTop } from "./BackToTop";
 import { PhoneBottomNav } from "./PhoneBottomNav";
@@ -116,7 +116,7 @@ export function Layout() {
           id="phone-readonly"
           message={
             // The auditor counts on a phone: the read-only note would be wrong for them.
-            phone && !phoneNoteDismissed && user?.role !== "AUDITOR"
+            phone && !phoneNoteDismissed && user?.role !== "AUDITOR" && !isMovementRole(user?.role)
               ? "Phone view is read-only. To enter or edit stock, use your browser's \"Desktop site\" option."
               : null
           }
