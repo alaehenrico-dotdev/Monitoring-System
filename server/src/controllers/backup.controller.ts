@@ -4,6 +4,7 @@ import { assertValidResetToken, consumeResetToken, releaseResetToken, reserveRes
 import { logSystemEvent } from "../services/changeLog.service";
 import { keepDriveConnectionAcross } from "../services/drive.service";
 import { keepUserAccountsAcross } from "../services/userAccounts.service";
+import { getStorageSize } from "../services/storageSize.service";
 import { env } from "../config/env";
 import { createBackupDecryptor } from "../utils/backupCrypto";
 import { HttpError } from "../utils/HttpError";
@@ -125,4 +126,10 @@ export async function postVerifyFile(req: Request, res: Response) {
   const name = typeof req.body?.name === "string" ? req.body.name : "";
   if (!name) throw HttpError.badRequest("A backup file name is required.");
   res.json(await verifyBackupFile(name, req.user?.id));
+}
+
+/// Settings > Backup & Restore: how big the database and the stored backups are.
+export async function getStorage(_req: Request, res: Response) {
+  res.setHeader("Cache-Control", "no-store");
+  res.json(await getStorageSize());
 }

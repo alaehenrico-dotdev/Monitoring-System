@@ -6,6 +6,7 @@ import { Spinner } from "../components/Spinner";
 import { Toast } from "../components/Toast";
 import { DatabaseRestoreCard } from "./DatabaseRestoreCard";
 import { BackupHistoryCard } from "./BackupHistoryCard";
+import { StorageSizeCard } from "./StorageSizeCard";
 import { colors, motionTokens } from "../theme";
 
 type Status = "idle" | "downloading" | "done" | "error";
@@ -199,6 +200,7 @@ export function DatabaseBackupPage() {
 
       <DatabaseRestoreCard />
     </div>
+    <StorageSizeCard key={historyKey} />
     <BackupHistoryCard key={historyKey} />
     </div>
   );

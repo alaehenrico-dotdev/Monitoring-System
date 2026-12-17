@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.10.0 - 2026-12-17
+
+**Upgrading a running server:** run the normal deploy. No migrations and no new settings.
+
+### Added
+- **Server data size in Settings > Backup & Restore (admins).** "Size on the server" with a bar split into the database and the backup files kept on the server, and each part's size. Read-only; sizes come from the database's own statistics, so they are close estimates.
+
 ## 2.9.0 - 2026-12-17
 
 **Upgrading a running server:** run the normal deploy (it snapshots the database first). One new migration, `20261217090000_user_sessions`, creates a new, empty `user_sessions` table; it only adds a table and rewrites no row. No new settings. Anyone already signed in is not listed until they sign in again.

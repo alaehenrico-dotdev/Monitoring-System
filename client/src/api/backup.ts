@@ -47,6 +47,19 @@ export interface BackupHistory {
   };
 }
 
+export interface StorageSize {
+  databaseBytes: number;
+  dataBytes: number;
+  indexBytes: number;
+  tableCount: number;
+  largestTables: { name: string; rows: number; bytes: number }[];
+  backupFiles: { count: number; bytes: number };
+}
+
+export function getStorageSize() {
+  return http.get<StorageSize>("/backup/storage");
+}
+
 export function getBackupHistory() {
   return http.get<BackupHistory>("/backup/history");
 }
