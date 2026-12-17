@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.9.0 - 2026-12-17
+
+**Upgrading a running server:** run the normal deploy (it snapshots the database first). One new migration, `20261217090000_user_sessions`, creates a new, empty `user_sessions` table; it only adds a table and rewrites no row. No new settings. Anyone already signed in is not listed until they sign in again.
+
+### Added
+- **Logged-in devices in Settings > Account.** Lists every device signed in to the account (browser and system, IP, last active, signed in, remembered) and marks this one. Any other device can be signed out on its own; it is told to sign in again on its next request and its live connection is closed. Changing the password or "Sign out others" ends the other devices' records too.
+
 ## 2.8.0 - 2026-12-17
 
 **Upgrading a running server:** run the normal deploy (it snapshots the database first). Two new migrations since 2.7.1: `20261128090000_movement_roles` adds three values (PRODUCTION, RECEIVING, DELIVERY_OUT) to the end of the `users.role` list, and `20261128100000_role_entries` creates a new, empty `role_entries` table. Both only add things; no existing row is rewritten. No new settings.

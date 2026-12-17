@@ -15,7 +15,8 @@ vi.mock("../repositories/userRepository", () => ({
 }));
 vi.mock("./changeLog.service", () => ({ recordChange: vi.fn(), logSystemEvent: vi.fn() }));
 vi.mock("./pushSubscriptions.service", () => ({ removeAllPushSubscriptions: mocks.removeAll }));
-vi.mock("./auth.service", () => ({ issueSession: vi.fn().mockReturnValue({ token: "t" }) }));
+vi.mock("./auth.service", () => ({ issueSession: vi.fn().mockReturnValue({ token: "t" }), issueTrackedSession: vi.fn().mockResolvedValue({ token: "t" }) }));
+vi.mock("./session.service", () => ({ createSession: vi.fn().mockResolvedValue("sid-test"), revokeAllSessions: vi.fn() }));
 vi.mock("./adminPassword.service", () => ({ assertAdminPassword: vi.fn() }));
 vi.mock("./mfa.service", () => ({ verifyMfaCode: vi.fn() }));
 

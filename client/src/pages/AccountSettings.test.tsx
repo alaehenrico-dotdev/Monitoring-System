@@ -9,7 +9,7 @@ const auth = vi.hoisted(() => ({
   changeOwnPassword: vi.fn(),
 }));
 vi.mock("../context/AuthContext", () => ({ useAuth: () => auth }));
-const api = vi.hoisted(() => ({ startMfaSetup: vi.fn(), enableMfa: vi.fn(), disableMfa: vi.fn() }));
+const api = vi.hoisted(() => ({ startMfaSetup: vi.fn(), enableMfa: vi.fn(), disableMfa: vi.fn(), getSessions: vi.fn(), revokeSession: vi.fn() }));
 vi.mock("../api/auth", () => api);
 vi.mock("../components/QrCode", () => ({ QrCode: () => <div>qr</div> }));
 vi.mock("../components/Toast", () => ({ showToast: vi.fn() }));
@@ -22,9 +22,26 @@ beforeEach(() => {
   auth.user = { id: 1, username: "ana", name: "Ana Cruz", role: "SUPERVISOR_ADMIN", mfaEnabled: false };
   auth.signOutEverywhere.mockResolvedValue(undefined);
   auth.refreshUser.mockResolvedValue(undefined);
+  api.getSessions.mockResolvedValue([]);
+  api.revokeSession.mockResolvedValue({ success: true });
 });
 
 describe("AccountSettings", () => {
+  it("lists logged-in devices and signs another one out", async () => {
+    api.getSessions.mockResolvedValue([
+      { id: "a", device: "Chrome on Windows", ip: "10.0.0.1", remembered: false, createdAt: "2026-12-17T01:00:00Z", lastSeenAt: "2026-12-17T02:00:00Z", expiresAt: "2026-12-18T01:00:00Z", current: true },
+      { id: "b", device: "Safari on iPhone", ip: null, remembered: true, createdAt: "2026-12-16T01:00:00Z", lastSeenAt: "2026-12-16T02:00:00Z", expiresAt: "2027-01-16T01:00:00Z", current: false },
+    ]);
+    render(<AccountSettings />);
+    expect(await screen.findByText("Chrome on Windows")).toBeTruthy();
+    expect(screen.getByText("This device")).toBeTruthy();
+    const signOuts = screen.getAllByRole("button", { name: "Sign out" });
+    expect(signOuts).toHaveLength(1);
+    fireEvent.click(signOuts[0]);
+    await waitFor(() => expect(api.revokeSession).toHaveBeenCalledWith("b"));
+    await waitFor(() => expect(screen.queryByText("Safari on iPhone")).toBeNull());
+  });
+
   it("shows who is signed in and the three settings as cards", () => {
     render(<AccountSettings />);
     expect(screen.getByText("Ana Cruz")).toBeTruthy();

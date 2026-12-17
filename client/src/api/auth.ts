@@ -30,6 +30,27 @@ export function signOutEverywhere(rememberDevice = false) {
   return http.post<{ token: string; user: AuthUser }>("/auth/sign-out-everywhere", { rememberDevice });
 }
 
+export type DeviceSession = {
+  id: string;
+  device: string;
+  ip: string | null;
+  remembered: boolean;
+  createdAt: string;
+  lastSeenAt: string;
+  expiresAt: string;
+  current: boolean;
+};
+
+/// Every device currently signed in to this account.
+export function getSessions() {
+  return http.get<DeviceSession[]>("/auth/sessions");
+}
+
+/// Signs one other device out (the server refuses the current one).
+export function revokeSession(id: string) {
+  return http.delete<{ success: true }>("/auth/sessions/" + encodeURIComponent(id));
+}
+
 export function startMfaSetup(password: string) {
   return http.post<{ secret: string; otpauthUrl: string }>("/auth/mfa/setup", { password });
 }

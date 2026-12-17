@@ -3,6 +3,7 @@ import type { Server as HttpServer } from "http";
 import { WebSocket, WebSocketServer } from "ws";
 import { verifyToken } from "../utils/jwt";
 import { userRepository } from "../repositories/userRepository";
+import { isSessionActive } from "../services/session.service";
 
 /**
  * Single shared realtime broadcast channel (same "one shared instance" shape
@@ -40,7 +41,7 @@ const authenticatedClients = new Set<WebSocket>();
 /// Who each authenticated socket belongs to, so a notice can go to admins only.
 const roleOf = new WeakMap<WebSocket, string>();
 /// The account and token version a socket signed in with, re-checked on every heartbeat.
-const identityOf = new WeakMap<WebSocket, { id: number; tv: number }>();
+const identityOf = new WeakMap<WebSocket, { id: number; tv: number; sid?: string }>();
 
 /// A token's signature only proves it was issued once. Whether it may still be used is
 /// decided here, the same way middleware/auth.ts decides it for HTTP requests (and from the
@@ -63,7 +64,9 @@ export async function revalidateClients(): Promise<void> {
       if (!who) return;
       try {
         const role = await liveRole(who.id, who.tv);
-        if (role) roleOf.set(ws, role);
+        // A device signed out from Settings loses its live connection too, not just its API access.
+        if (role && who.sid && !(await isSessionActive(who.sid, who.id))) ws.close(4001, "Session ended");
+        else if (role) roleOf.set(ws, role);
         else ws.close(4001, "Session ended");
       } catch {
         // A database blip must not disconnect everyone: keep the socket, check again next beat.
@@ -109,10 +112,11 @@ export function attachRealtime(server: HttpServer): void {
           const tv = user.tv ?? 0;
           const role = await liveRole(user.id, tv);
           if (!role) throw new Error("Account is no longer allowed to connect");
+          if (user.sid && !(await isSessionActive(user.sid, user.id))) throw new Error("Session ended");
           // The socket may have closed while the account was being looked up.
           if (ws.readyState !== WebSocket.OPEN) return;
           roleOf.set(ws, role);
-          identityOf.set(ws, { id: user.id, tv });
+          identityOf.set(ws, { id: user.id, tv, sid: user.sid });
           authenticatedClients.add(ws);
         } catch {
           ws.close(4001, "Unauthorized");

@@ -9,6 +9,9 @@ export interface AuthUser {
   /// users.tokenVersion on every request. Absent on tokens issued before the
   /// column existed, which count as version 0.
   tv?: number;
+  /// The session this token belongs to (JWT claim `sid`, see UserSession). Absent on tokens
+  /// issued before sessions were tracked, which are simply not checked or listed.
+  sid?: string;
 }
 
 declare global {
