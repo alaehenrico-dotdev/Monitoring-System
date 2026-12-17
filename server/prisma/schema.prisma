@@ -108,6 +108,7 @@ model User {
   monthClosuresClosed  MonthClosure[]        @relation("MonthClosedBy")
   monthClosuresOpened  MonthClosure[]        @relation("MonthUnlockedBy")
   roleEntries          RoleEntry[]           @relation("RoleEntryBy")
+  sessions             UserSession[]
 
   @@map("users")
 }
@@ -989,4 +990,26 @@ model RoleEntry {
   @@index([enteredById, entryDate, shift])
   @@index([role, entryDate, shift])
   @@map("role_entries")
+}
+
+/// One sign-in on one device, so a person can see where they are signed in and end a session
+/// they no longer trust. The session token carries this id (claim `sid`); revoking the row ends
+/// that device's session on its next request. Tokens issued before this table existed carry no id
+/// and are not listed. Rows are pruned a week after they expire or are revoked.
+model UserSession {
+  id         String    @id @db.VarChar(36)
+  userId     Int
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// "Chrome on Windows" - a readable label made from the browser's own User-Agent.
+  device     String    @db.VarChar(120)
+  ip         String?   @db.VarChar(64)
+  /// The person ticked "Remember this device" at sign-in.
+  remembered Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+
+  @@index([userId, revokedAt, expiresAt])
+  @@map("user_sessions")
 }

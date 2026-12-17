@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { asyncHandler } from "../utils/asyncHandler";
 import { authenticate, authorize, ROLES } from "../middleware/auth";
-import { getBackupDownload, getBackupHistory, postRestore, postValidate, postVerifyFile } from "../controllers/backup.controller";
+import { getBackupDownload, getBackupHistory, getStorage, postRestore, postValidate, postVerifyFile } from "../controllers/backup.controller";
 
 const router = Router();
 
@@ -14,6 +14,7 @@ router.get("/download", authenticate, authorize(ROLES.SUPERVISOR_ADMIN), asyncHa
 // passcode token - see postRestore.
 router.post("/restore", authenticate, authorize(ROLES.SUPERVISOR_ADMIN), asyncHandler(postRestore));
 
+router.get("/storage", authenticate, authorize(ROLES.SUPERVISOR_ADMIN), asyncHandler(getStorage));
 router.get("/history", authenticate, authorize(ROLES.SUPERVISOR_ADMIN), asyncHandler(getBackupHistory));
 // Read-only checks, so no passcode: nothing here writes to the live database.
 router.post("/validate", authenticate, authorize(ROLES.SUPERVISOR_ADMIN), asyncHandler(postValidate));

@@ -5,6 +5,7 @@ import { HttpError } from "../utils/HttpError";
 import { asyncHandler } from "../utils/asyncHandler";
 import { getOrSet, invalidate } from "../lib/cache";
 import { userRepository } from "../repositories/userRepository";
+import { isSessionActive, touchSession } from "../services/session.service";
 
 // A JWT's role/isActive claims are frozen at login time (see auth.service.ts)
 // and the token itself has no way to reflect a later deactivation or role
@@ -96,6 +97,15 @@ async function authenticateHandler(req: Request, _res: Response, next: NextFunct
   // before that is no longer valid even though it has not expired.
   if ((decoded.tv ?? 0) !== status.tokenVersion) {
     throw HttpError.unauthorized("Your session has ended - please sign in again");
+  }
+
+  // The session this token belongs to (Settings > signed-in devices). One the person ended from
+  // another device no longer works here. Tokens without a session id predate the list and are not checked.
+  if (decoded.sid) {
+    if (!(await isSessionActive(decoded.sid, decoded.id))) {
+      throw HttpError.unauthorized("This device was signed out - please sign in again");
+    }
+    touchSession(decoded.sid);
   }
 
   // A seeded account, or one an admin created or reset, still has a password somebody

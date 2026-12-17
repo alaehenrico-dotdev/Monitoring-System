@@ -8,6 +8,7 @@ import { env } from "../config/env";
 import { hashPassword, hashPasswordSync, needsRehash, verifyPassword } from "../utils/password";
 import { logSystemEvent } from "./changeLog.service";
 import { verifyMfaCode } from "./mfa.service";
+import { createSession, type SessionContext } from "./session.service";
 
 /**
  * A real hash (of the kind new passwords get) of a value nobody can log in with,
@@ -39,15 +40,25 @@ type AuthUserClaims = { id: number; username: string; name: string; role: User["
 
 /// `remember`: the person ticked "Remember this device" - the session then lasts
 /// REMEMBER_DEVICE_DAYS instead of JWT_EXPIRES_IN (unless that feature is switched off).
-export function issueSession(user: Pick<User, "id" | "username" | "name" | "role" | "tokenVersion">, remember = false) {
+export function issueSession(user: Pick<User, "id" | "username" | "name" | "role" | "tokenVersion">, remember = false, sessionId?: string) {
   const authUser: AuthUserClaims = { id: user.id, username: user.username, name: user.name, role: user.role };
   const lifetime = remember && env.rememberDeviceDays > 0 ? `${env.rememberDeviceDays}d` : env.jwtExpiresIn;
-  return { token: signToken(authUser, lifetime, user.tokenVersion), user: authUser };
+  return { token: signToken(authUser, lifetime, user.tokenVersion, sessionId), user: authUser };
+}
+
+/// issueSession plus a row in the person's list of signed-in devices. The row's expiry matches the
+/// token's lifetime (decoded from the token itself, so the two can never disagree).
+export async function issueTrackedSession(user: Pick<User, "id" | "username" | "name" | "role" | "tokenVersion">, remember = false, ctx: SessionContext = {}) {
+  const untracked = issueSession(user, remember);
+  const exp = (jwt.decode(untracked.token) as { exp?: number } | null)?.exp;
+  const lifetimeMs = exp ? exp * 1000 - Date.now() : 24 * 3600_000;
+  const sid = await createSession(user.id, remember, lifetimeMs, ctx);
+  return sid ? issueSession(user, remember, sid) : untracked;
 }
 
 export type LoginResult = { token: string; user: AuthUserClaims } | { mfaRequired: true; mfaToken: string };
 
-export async function login(username: string, password: string, ip?: string, remember = false): Promise<LoginResult> {
+export async function login(username: string, password: string, ip?: string, remember = false, userAgent?: string): Promise<LoginResult> {
   const user = await userRepository.findByUsername(username);
 
   // Always spend the hashing cost, even on a miss or a deactivated account,
@@ -83,14 +94,14 @@ export async function login(username: string, password: string, ip?: string, rem
     return { mfaRequired: true, mfaToken };
   }
 
-  const session = issueSession(user, remember);
+  const session = await issueTrackedSession(user, remember, { ip, userAgent });
   await logSystemEvent("login", { username: user.username, ip: ip ?? null, ...(remember ? { remembered: true } : {}) }, user.id);
   return session;
 }
 
 /// Second step of a two-step login: the half-way token from `login` plus a 6-digit
 /// code (or a one-time recovery code).
-export async function completeMfaLogin(mfaToken: string, code: string, ip?: string) {
+export async function completeMfaLogin(mfaToken: string, code: string, ip?: string, userAgent?: string) {
   const expired = () => HttpError.unauthorized("That sign-in step expired - please sign in again.");
   let claims: { id: number; purpose?: string; tv?: number; rem?: boolean };
   try {
@@ -108,7 +119,7 @@ export async function completeMfaLogin(mfaToken: string, code: string, ip?: stri
     throw HttpError.unauthorized("Incorrect verification code");
   }
 
-  const session = issueSession(user, claims.rem === true);
+  const session = await issueTrackedSession(user, claims.rem === true, { ip, userAgent });
   await logSystemEvent("login", { username: user.username, ip: ip ?? null, mfa: true, ...(claims.rem ? { remembered: true } : {}) }, user.id);
   return session;
 }

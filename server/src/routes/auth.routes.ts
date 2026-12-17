@@ -2,7 +2,7 @@ import { Router } from "express";
 import { asyncHandler } from "../utils/asyncHandler";
 import { authenticate, authorize, ROLES } from "../middleware/auth";
 import { authLimiter, loginIpLimiter, mfaLimiter, emailVerifyLimiter, resetCodeLimiter, resetRequestAccountLimiter, resetRequestLimiter } from "../middleware/rateLimit";
-import { getMe, postChangePassword, postLogin, postMfaDisable, postMfaEnable, postMfaLogin, postMfaSetup, postSignOutEverywhere, postForgotPasswordReset, postForgotPasswordRequest, postRecoveryEmail, postVerifyEmail, postVerifyPassword } from "../controllers/auth.controller";
+import { getMe, postChangePassword, postLogin, postMfaDisable, postMfaEnable, postMfaLogin, postMfaSetup, postSignOutEverywhere, getSessions, deleteSession, postForgotPasswordReset, postForgotPasswordRequest, postRecoveryEmail, postVerifyEmail, postVerifyPassword } from "../controllers/auth.controller";
 
 const router = Router();
 
@@ -24,6 +24,8 @@ router.get("/me", authenticate, asyncHandler(getMe));
 router.post("/change-password", authenticate, asyncHandler(postChangePassword));
 router.post("/verify-password", mfaLimiter, authenticate, asyncHandler(postVerifyPassword));
 router.post("/sign-out-everywhere", authenticate, asyncHandler(postSignOutEverywhere));
+router.get("/sessions", authenticate, asyncHandler(getSessions));
+router.delete("/sessions/:id", authenticate, asyncHandler(deleteSession));
 router.post("/mfa/setup", authenticate, asyncHandler(postMfaSetup));
 router.post("/mfa/enable", authenticate, asyncHandler(postMfaEnable));
 router.post("/mfa/disable", authenticate, asyncHandler(postMfaDisable));

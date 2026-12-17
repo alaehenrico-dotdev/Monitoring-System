@@ -5,6 +5,7 @@ import { assertAdminPassword } from "../services/adminPassword.service";
 import { confirmEmail, requestEmailChange, requestResetEmail } from "../services/recoveryEmail.service";
 import { changeOwnPassword, getSecurityFlags, resetPasswordWithCode, signOutEverywhere } from "../services/users.service";
 import { disableMfa, enableMfa, startMfaSetup } from "../services/mfa.service";
+import { listSessions, revokeSession, type SessionContext } from "../services/session.service";
 import { PASSWORD_MAX } from "../utils/password";
 import { HttpError } from "../utils/HttpError";
 
@@ -15,11 +16,13 @@ const loginSchema = z.object({
   rememberDevice: z.boolean().optional(),
 });
 
+const contextOf = (req: Request): SessionContext => ({ ip: req.ip, userAgent: req.get("user-agent") });
+
 export async function postLogin(req: Request, res: Response) {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) throw HttpError.badRequest("Invalid credentials payload", parsed.error.flatten());
 
-  const result = await login(parsed.data.username, parsed.data.password, req.ip, parsed.data.rememberDevice === true);
+  const result = await login(parsed.data.username, parsed.data.password, req.ip, parsed.data.rememberDevice === true, req.get("user-agent"));
   res.json(result);
 }
 
@@ -34,7 +37,7 @@ const mfaLoginSchema = z.object({ mfaToken: z.string().min(1), code: z.string().
 export async function postMfaLogin(req: Request, res: Response) {
   const parsed = mfaLoginSchema.safeParse(req.body);
   if (!parsed.success) throw HttpError.badRequest("A verification code is required");
-  res.json(await completeMfaLogin(parsed.data.mfaToken, parsed.data.code, req.ip));
+  res.json(await completeMfaLogin(parsed.data.mfaToken, parsed.data.code, req.ip, req.get("user-agent")));
 }
 
 // The new password's own rules (length floor, weak list, username) are enforced in the
@@ -49,11 +52,22 @@ const changePasswordSchema = z.object({
 export async function postChangePassword(req: Request, res: Response) {
   const parsed = changePasswordSchema.safeParse(req.body);
   if (!parsed.success) throw HttpError.badRequest("Current and new password are required");
-  res.json(await changeOwnPassword(req.user!.id, parsed.data.currentPassword, parsed.data.newPassword, parsed.data.rememberDevice === true));
+  res.json(await changeOwnPassword(req.user!.id, parsed.data.currentPassword, parsed.data.newPassword, parsed.data.rememberDevice === true, contextOf(req)));
 }
 
 export async function postSignOutEverywhere(req: Request, res: Response) {
-  res.json(await signOutEverywhere(req.user!.id, req.body?.rememberDevice === true));
+  res.json(await signOutEverywhere(req.user!.id, req.body?.rememberDevice === true, contextOf(req)));
+}
+
+/// The devices the signed-in person is signed in on, the one making this request marked `current`.
+export async function getSessions(req: Request, res: Response) {
+  res.json(await listSessions(req.user!.id, req.user!.sid));
+}
+
+/// Signs one of their other devices out.
+export async function deleteSession(req: Request, res: Response) {
+  await revokeSession(req.user!.id, String(req.params.id), req.user!.sid);
+  res.json({ success: true });
 }
 
 export async function postMfaSetup(req: Request, res: Response) {

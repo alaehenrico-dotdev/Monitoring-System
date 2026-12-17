@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { disableMfa, enableMfa, setRecoveryEmail, startMfaSetup } from "../api/auth";
+import { disableMfa, enableMfa, getSessions, revokeSession, setRecoveryEmail, startMfaSetup, type DeviceSession } from "../api/auth";
 import { ChangePasswordForm } from "../components/ChangePasswordForm";
 import { Modal } from "../components/Modal";
 import { QrCode } from "../components/QrCode";
@@ -133,6 +133,8 @@ export function AccountSettings() {
             Sign out others
           </Button>
         </Setting>
+
+        <DeviceList refreshKey={signingOut} />
       </div>
 
       {dialog === "password" && (
@@ -143,6 +145,71 @@ export function AccountSettings() {
       {dialog === "mfa-on" && <SetUpTwoStep onClose={() => setDialog(null)} />}
       {dialog === "mfa-off" && <TurnOffTwoStep onClose={() => setDialog(null)} />}
       {dialog === "email" && <RecoveryEmailDialog onClose={() => setDialog(null)} />}
+    </div>
+  );
+}
+
+function when(iso: string) {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "-" : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
+/// The devices signed in to this account, each with its own Sign out (except this one).
+function DeviceList({ refreshKey }: { refreshKey: boolean }) {
+  const [devices, setDevices] = useState<DeviceSession[] | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    getSessions()
+      .then((rows) => {
+        if (!alive) return;
+        setDevices(rows);
+        setFailed(false);
+      })
+      .catch(() => alive && setFailed(true));
+    return () => {
+      alive = false;
+    };
+  }, [refreshKey]);
+
+  function signOut(id: string) {
+    setBusyId(id);
+    revokeSession(id)
+      .then(() => {
+        setDevices((rows) => rows?.filter((r) => r.id !== id) ?? rows);
+        showToast("That device was signed out.", "success");
+      })
+      .catch((e) => showToast(e instanceof Error ? e.message : "Couldn't sign that device out.", "error"))
+      .finally(() => setBusyId(null));
+  }
+
+  return (
+    <div className="ae-dash-card" style={{ cursor: "default", display: "flex", flexDirection: "column", gap: 10 }}>
+      <div className="ae-setting-title">Logged-in devices</div>
+      {failed && <p style={note}>Couldn't load the device list.</p>}
+      {!failed && devices === null && <p style={note}>Loading…</p>}
+      {devices?.length === 0 && <p style={note}>No devices are listed yet. Sign in again on this device to see it here.</p>}
+      {devices?.map((d) => (
+        <div key={d.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <div style={{ minWidth: 0 }}>
+            <div className="ae-setting-title">
+              {d.device}
+              {d.current && <span style={{ marginLeft: 8, ...note }}>This device</span>}
+            </div>
+            <div className="ae-setting-desc">
+              {d.ip ? d.ip + " · " : ""}Active {when(d.lastSeenAt)} · Signed in {when(d.createdAt)}
+              {d.remembered ? " · Remembered" : ""}
+            </div>
+          </div>
+          {!d.current && (
+            <Button {...actionButton} onClick={() => signOut(d.id)} loading={busyId === d.id} loadingLabel="Signing out…">
+              Sign out
+            </Button>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

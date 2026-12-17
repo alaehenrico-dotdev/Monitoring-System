@@ -5,7 +5,8 @@ import { invalidate } from "../lib/cache";
 import { prisma } from "../lib/prisma";
 import { hashPassword, passwordProblem } from "../utils/password";
 import { DUMMY_RESET_HASH, generateResetCode, hashResetCode, RESET_CODE_TTL_MS, RESET_MAX_ATTEMPTS, sameResetHash } from "../utils/resetCode";
-import { issueSession } from "./auth.service";
+import { issueTrackedSession } from "./auth.service";
+import { revokeAllSessions, type SessionContext } from "./session.service";
 import { assertAdminPassword } from "./adminPassword.service";
 import { verifyMfaCode } from "./mfa.service";
 import { logSystemEvent, recordChange } from "./changeLog.service";
@@ -20,7 +21,7 @@ function assertAcceptablePassword(password: string, username: string) {
 /// The signed-in user changes their OWN password: needs the current one (so a stolen
 /// session alone is not enough), and signs out every other session. Returns a fresh
 /// token so this browser stays signed in.
-export async function changeOwnPassword(userId: number, currentPassword: string | undefined, newPassword: string, remember = false) {
+export async function changeOwnPassword(userId: number, currentPassword: string | undefined, newPassword: string, remember = false, ctx: SessionContext = {}) {
   await assertAdminPassword(userId, currentPassword);
   const user = await userRepository.findById(userId);
   if (!user) throw HttpError.notFound("User not found");
@@ -39,20 +40,22 @@ export async function changeOwnPassword(userId: number, currentPassword: string 
   // Devices registered for alerts before this are dropped; the one in use registers itself again on its next load.
   await removeAllPushSubscriptions(userId);
   await logSystemEvent("password_changed", { username: user.username }, userId, "UPDATE");
-  return issueSession(updated, remember);
+  await revokeAllSessions(userId);
+  return issueTrackedSession(updated, remember, ctx);
 }
 
 /// Ends every session of the signed-in user on every device - a lost laptop, a shared
 /// computer left signed in, a "remembered" device that is no longer trusted. Returns a
 /// fresh token so the browser being used right now stays signed in.
-export async function signOutEverywhere(userId: number, remember = false) {
+export async function signOutEverywhere(userId: number, remember = false, ctx: SessionContext = {}) {
   const updated = await userRepository.bumpTokenVersion(userId);
   invalidate(`user-status:${userId}`);
   await removeAllPushSubscriptions(userId);
   await logSystemEvent("sign_out_everywhere", {}, userId, "UPDATE");
   const user = await userRepository.findById(userId);
   if (!user) throw HttpError.notFound("User not found");
-  return issueSession({ ...user, tokenVersion: updated.tokenVersion }, remember);
+  await revokeAllSessions(userId);
+  return issueTrackedSession({ ...user, tokenVersion: updated.tokenVersion }, remember, ctx);
 }
 
 /// What /auth/me adds to the token's identity: the two account-security flags.
