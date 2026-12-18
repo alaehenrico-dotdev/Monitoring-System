@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.10.1 - 2026-12-17
+
+**Upgrading a running server:** run the normal deploy. No migrations and no new settings.
+
+### Changed
+- **New loading spinner.** A glowing gold ring with a sweeping bright head and a small rising-trend arrow replaces the logo spinner on pages, buttons and the saving overlay (the arrow is left out on very small spinners). The header seal and its activity beam are unchanged.
+
 ## 2.10.0 - 2026-12-17
 
 **Upgrading a running server:** run the normal deploy. No migrations and no new settings.
