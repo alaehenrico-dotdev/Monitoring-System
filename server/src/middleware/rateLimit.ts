@@ -20,6 +20,19 @@ const waitText = () => {
 /// Thresholds come from config/env.ts so a deployment can tune them without
 /// a code change; the defaults are the values this shipped with.
 
+/// The username part of a limiter key: every spelling the database treats as one account must land in
+/// one bucket. The username column's collation ignores case, accents and invisible characters, so
+/// "\u00e1dmin" signs in as "admin" - and would otherwise get a fresh set of attempts. A name still not
+/// plain ASCII after folding (a letter the collation may match in ways this cannot know) shares one
+/// bucket with every other such name.
+function usernameKey(req: Request): string {
+  const raw = req.body?.username;
+  if (typeof raw !== "string") return "";
+  // Upper case first: it is what turns the German sharp s into "ss", as the collation does.
+  const folded = raw.normalize("NFKD").replace(/[\p{M}\p{C}]/gu, "").toUpperCase().toLowerCase().trim();
+  return /^[\x20-\x7e]*$/.test(folded) ? folded.slice(0, 64) : "~other";
+}
+
 /// Section: Security - request-overload prevention (OWASP API4:2023
 /// "Unrestricted Resource Consumption"). A generous backstop across the
 /// whole API - not meant to constrain normal use (a busy encoder's grid
@@ -59,8 +72,7 @@ export const authLimiter = rateLimit({
   // `ipKeyGenerator` (not a bare req.ip) normalizes IPv6 to its /56 subnet,
   // so a client with a whole v6 range can't take a new key per request.
   keyGenerator: (req: Request) => {
-    const username = typeof req.body?.username === "string" ? req.body.username.trim().toLowerCase() : "";
-    return `${ipKeyGenerator(req.ip ?? "")}:${username}`;
+    return `${ipKeyGenerator(req.ip ?? "")}:${usernameKey(req)}`;
   },
 });
 
@@ -124,8 +136,7 @@ export const resetCodeLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: `Too many attempts - please wait ${waitText()} and try again.` },
   keyGenerator: (req: Request) => {
-    const username = typeof req.body?.username === "string" ? req.body.username.trim().toLowerCase() : "";
-    return `${ipKeyGenerator(req.ip ?? "")}:reset:${username}`;
+    return `${ipKeyGenerator(req.ip ?? "")}:reset:${usernameKey(req)}`;
   },
 });
 
@@ -141,8 +152,7 @@ export const resetRequestLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: `Too many attempts - please wait ${waitText()} and try again.` },
   keyGenerator: (req: Request) => {
-    const username = typeof req.body?.username === "string" ? req.body.username.trim().toLowerCase() : "";
-    return `${ipKeyGenerator(req.ip ?? "")}:resetreq:${username}`;
+    return `${ipKeyGenerator(req.ip ?? "")}:resetreq:${usernameKey(req)}`;
   },
 });
 
@@ -157,7 +167,7 @@ export const resetRequestAccountLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: "Too many reset requests for this account - please try again in an hour." },
-  keyGenerator: (req: Request) => `resetacct:${typeof req.body?.username === "string" ? req.body.username.trim().toLowerCase().slice(0, 64) : ""}`,
+  keyGenerator: (req: Request) => `resetacct:${usernameKey(req)}`,
 });
 
 /// Confirming a recovery-email link. Its own bucket: it must not spend the reset-code-entry attempts

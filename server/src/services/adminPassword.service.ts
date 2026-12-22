@@ -13,20 +13,31 @@ const failures = new Map<number, { count: number; firstAt: number }>();
 export async function assertAdminPassword(userId: number, password: string | undefined): Promise<void> {
   const now = Date.now();
   const entry = failures.get(userId);
-  if (entry && now - entry.firstAt > LOCKOUT_MS) failures.delete(userId);
-  const current = failures.get(userId);
-  if (current && current.count >= MAX_FAILURES) {
+  const attempts = entry && now - entry.firstAt <= LOCKOUT_MS ? entry : { count: 0, firstAt: now };
+  if (attempts.count >= MAX_FAILURES) {
     throw new HttpError(429, "Too many incorrect passwords - try again in a few minutes");
   }
+  // Counted before the (slow, awaited) check, not after it: requests sent all at once would
+  // otherwise each see the count as it was and get a guess for free. A right password clears it.
+  attempts.count += 1;
+  failures.set(userId, attempts);
+  let ok: boolean;
+  try {
+    ok = await isOwnPassword(userId, password);
+  } catch (err) {
+    // The database could not be read, so nothing was guessed.
+    attempts.count -= 1;
+    throw err;
+  }
+  if (!ok) throw HttpError.forbidden("Incorrect password");
+  failures.delete(userId);
+}
+
+async function isOwnPassword(userId: number, password: string | undefined): Promise<boolean> {
   const user = await userRepository.findById(userId);
   // Verification runs whenever the account exists - never skipped because of what the caller sent. Only a
   // string can be a password; anything else (missing, a number, an object) is checked as "" and so fails.
   const supplied = typeof password === "string" ? password : "";
   const matches = user ? await verifyPassword(supplied, user.passwordHash) : false;
-  const ok = matches && supplied.length > 0;
-  if (!ok) {
-    failures.set(userId, { count: (current?.count ?? 0) + 1, firstAt: current?.firstAt ?? now });
-    throw HttpError.forbidden("Incorrect password");
-  }
-  failures.delete(userId);
+  return matches && supplied.length > 0;
 }

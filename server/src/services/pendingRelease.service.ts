@@ -56,7 +56,7 @@ export async function createPendingRelease(input: CreatePendingInput, userId?: n
   const product = await productRepository.findActiveById(input.productId);
   if (!product) throw HttpError.notFound("Active product not found");
 
-  return prisma.$transaction(async (tx) => {
+  const created = await prisma.$transaction(async (tx) => {
     const created = await tx.pendingRelease.create({
       data: {
         location: input.location as StockLocation,
@@ -72,6 +72,8 @@ export async function createPendingRelease(input: CreatePendingInput, userId?: n
     await recordChange({ tableName: PENDING_RELEASES_TABLE, recordId: created.id, action: "CREATE", changedById: userId, newValue: created }, tx);
     return created;
   });
+  broadcastRealtimeEvent(SCOPES.awaitingRelease);
+  return created;
 }
 
 async function loadAwaiting(tx: Prisma.TransactionClient, id: number) {
@@ -89,18 +91,22 @@ export async function updatePendingRelease(
   if (patch.quantity !== undefined && (!(patch.quantity > 0) || patch.quantity > MAX_QUANTITY || round2(patch.quantity) !== patch.quantity)) {
     throw HttpError.badRequest("Quantity must be more than 0, with at most 2 decimals.");
   }
-  return prisma.$transaction(async (tx) => {
+  const updated = await serializableTransaction(async (tx) => {
     const item = await loadAwaiting(tx, id);
     const updated = await tx.pendingRelease.update({ where: { id }, data: { quantity: patch.quantity, reason: patch.reason } });
     await recordChange({ tableName: PENDING_RELEASES_TABLE, recordId: id, action: "UPDATE", changedById: userId, oldValue: item, newValue: updated }, tx);
     return updated;
   });
+  broadcastRealtimeEvent(SCOPES.awaitingRelease);
+  return updated;
 }
 
 /// Writes the item off (never completed, damaged, merged elsewhere). The reason
 /// is required: an item must never just disappear from the list.
 export async function cancelPendingRelease(id: number, note: string, userId?: number) {
-  return prisma.$transaction(async (tx) => {
+  // Serializable, like the release itself: cancelling and releasing the same item at the same
+  // moment must not both see it as still awaiting.
+  const cancelled = await serializableTransaction(async (tx) => {
     const item = await loadAwaiting(tx, id);
     const updated = await tx.pendingRelease.update({
       where: { id },
@@ -109,6 +115,8 @@ export async function cancelPendingRelease(id: number, note: string, userId?: nu
     await recordChange({ tableName: PENDING_RELEASES_TABLE, recordId: id, action: "UPDATE", changedById: userId, oldValue: item, newValue: updated }, tx);
     return updated;
   });
+  broadcastRealtimeEvent(SCOPES.awaitingRelease);
+  return cancelled;
 }
 
 /**

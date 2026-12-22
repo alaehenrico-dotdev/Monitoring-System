@@ -54,14 +54,8 @@ import { useRecentCells } from "../hooks/useRecentCells";
 import { useRealtimeVersion } from "../context/RealtimeContext";
 import { GridSelectionBar } from "./GridSelectionBar";
 import { useCategoryReveal } from "../hooks/useCategoryReveal";
-import {
-  dragTo,
-  EMPTY_SELECTION,
-  pressRow as pressRowSelection,
-  selectedIds,
-  toTsv,
-  type SelectionState,
-} from "../utils/rowSelection";
+import { copyRowsToClipboard, useRowSelection } from "../hooks/useRowSelection";
+import { toTsv } from "../utils/rowSelection";
 import {
   formatGridNumber,
   formatPercentOfTotal,
@@ -335,6 +329,8 @@ interface DraftCellProps {
   /** Opens the cell menu. Omitted on a grid that doesn't offer one, which
    *  leaves the browser's own context menu in place. */
   onCellMenu?: (productId: number, key: string, x: number, y: number) => void;
+  /** Changes when a pasted block wrote this cell (0: not part of the last one). */
+  pasteId: number;
 }
 
 /**
@@ -357,8 +353,16 @@ const DraftCell = memo(function DraftCell({
   historyTable,
   recordId,
   onCellMenu,
+  pasteId,
 }: DraftCellProps) {
   const [draft, setDraft] = useState<string | undefined>(undefined);
+  // A pasted figure replaces whatever was being typed here, which would otherwise
+  // stay on screen and overwrite it on blur. (State adjusted while rendering.)
+  const [seenPasteId, setSeenPasteId] = useState(pasteId);
+  if (seenPasteId !== pasteId) {
+    setSeenPasteId(pasteId);
+    if (pasteId !== 0) setDraft(undefined);
+  }
   const [hovered, setHovered] = useState(false);
   const displayValue =
     draft ?? (raw === null || raw === undefined ? "" : String(raw));
@@ -559,6 +563,9 @@ export function StockGrid({
   // rather than per-header so only one can ever be open at a time.
   const [menu, setMenu] = useState<ColumnMenuTarget | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
+  // The cells the last pasted block wrote ("pid:key"), so each drops its half-typed text.
+  const [pasted, setPasted] = useState<{ id: number; cells: ReadonlySet<string> }>({ id: 0, cells: new Set() });
+  const pasteIdOf = (productId: number, key: string) => (pasted.cells.has(`${productId}:${key}`) ? pasted.id : 0);
   // The cell right-click menu, and the history popover it can open. Held
   // here rather than per cell so only one of each can ever be open, and so a
   // memoized DraftCell doesn't have to carry any of this state.
@@ -776,17 +783,19 @@ export function StockGrid({
   // Excel-style: click a SKU/Product cell to select the row, Shift+click for a
   // range, Ctrl/Cmd+click to add or remove one, or press and drag. What can be
   // done to the selection (fill, clear, copy) lives in GridSelectionBar; the
-  // pure state logic is utils/rowSelection.ts.
-  const [selection, setSelection] = useState<SelectionState>(EMPTY_SELECTION);
-  const dragging = useRef(false);
+  // mouse and keyboard rules are hooks/useRowSelection.ts.
   // The rows on screen in drawn order. A collapsed category is not on screen, so
   // its rows are never part of the selection (same open/closed rule as the
   // render below, including "a category with a pending edit is always open").
   const visibleIds = [...groups.entries()].flatMap(([category, groupRows]) =>
     isCategoryOpen(category, groupRows) ? groupRows.map((r) => r.product.id) : [],
   );
-  const selected = selectedIds(selection, visibleIds);
-  const selectedSet = new Set(selected);
+  const selection = useRowSelection({
+    visibleIds,
+    onCopy: copySelected,
+    onClear: canQuickFill ? clearSelectedCells : undefined,
+  });
+  const { selected, selectedSet } = selection;
   const rowById = new Map(rows.map((r) => [r.product.id, r]));
   const selectedRows = selected.flatMap((id) => rowById.get(id) ?? []);
 
@@ -803,17 +812,6 @@ export function StockGrid({
       editable: true,
     })),
   ]);
-
-  function onRowPress(e: React.MouseEvent, productId: number) {
-    if (e.button !== 0) return;
-    dragging.current = true;
-    const mods = { shift: e.shiftKey, toggle: e.ctrlKey || e.metaKey };
-    setSelection((prev) => pressRowSelection(prev, productId, mods, visibleIds));
-  }
-  function onRowEnter(productId: number) {
-    if (dragging.current) setSelection((prev) => dragTo(prev, productId));
-  }
-  const deselect = () => setSelection(EMPTY_SELECTION);
 
   function fillSelected(key: string, value: number) {
     if (!onCommitMany) return;
@@ -847,70 +845,15 @@ export function StockGrid({
         ...displayCols.map((c) => String(toNum(r.entry[c.key]))),
       ]),
     );
-    const n = selectedRows.length;
-    const write = navigator.clipboard?.writeText(text);
-    if (!write) {
-      showToast("Copy failed. Clipboard access is blocked.", "error");
-      return;
-    }
-    write.then(
-      () => showToast(`${n} row${n === 1 ? "" : "s"} copied.`, "success"),
-      () => showToast("Copy failed. Clipboard access is blocked.", "error"),
-    );
+    copyRowsToClipboard(text, selectedRows.length);
   }
-
-  // Latest actions for the one document listener below, so it is registered
-  // once instead of on every render.
-  const selectionActions = useRef({
-    count: 0,
-    deselect,
-    copy: copySelected,
-    clearCells: null as (() => void) | null,
-  });
-  useLayoutEffect(() => {
-    selectionActions.current = {
-      count: selected.length,
-      deselect,
-      copy: copySelected,
-      clearCells: canQuickFill ? clearSelectedCells : null,
-    };
-  });
-  useEffect(() => {
-    const up = () => {
-      dragging.current = false;
-    };
-    function onKey(e: globalThis.KeyboardEvent) {
-      const a = selectionActions.current;
-      if (a.count === 0) return;
-      const t = e.target as HTMLElement | null;
-      // Typing in a cell, a field or a dialog is never about the selection.
-      if (t?.closest("input, textarea, select, [contenteditable=true]")) return;
-      if (document.querySelector('[role="dialog"]')) return;
-      if (e.key === "Escape") {
-        a.deselect();
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") {
-        // A text selection the person made themselves keeps its own copy.
-        if (window.getSelection()?.toString()) return;
-        e.preventDefault();
-        a.copy();
-      } else if (e.key === "Delete" && a.clearCells) {
-        e.preventDefault();
-        a.clearCells();
-      }
-    }
-    window.addEventListener("mouseup", up);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("mouseup", up);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, []);
 
   const extraCount = columns.reduce((n, c) => n + addedOf(c.key).length, 0);
 
-  const allProductIds = rows.map((r) => r.product.id);
-  // Arrow-key navigation order: the sub-columns sit right after the
-  // column that owns them, so they're stepped through like any other cell.
+  // Arrow-key navigation order. Down the rows on screen only: a collapsed row
+  // cannot take the focus, so stepping into one would lose it. Across, the
+  // sub-columns sit right after the column that owns them, so they're stepped
+  // through like any other cell.
   const editableColKeys = columns.flatMap((c) => [
     ...(isEditable(c) ? [c.key] : []),
     ...trailingKeys(c),
@@ -921,10 +864,10 @@ export function StockGrid({
   // to the memoized cells below referentially stable, so a re-render of the
   // grid doesn't re-render every cell.
   const onCommitRef = useRef(onCommit);
-  const navRef = useRef({ rowIds: allProductIds, colKeys: editableColKeys });
+  const navRef = useRef({ rowIds: visibleIds, colKeys: editableColKeys });
   useLayoutEffect(() => {
     onCommitRef.current = onCommit;
-    navRef.current = { rowIds: allProductIds, colKeys: editableColKeys };
+    navRef.current = { rowIds: visibleIds, colKeys: editableColKeys };
   });
 
   const commitCell = useCallback(
@@ -1014,7 +957,10 @@ export function StockGrid({
 
     // One call, so the whole paste is a single Ctrl+Z - stageMany takes a
     // snapshot per call, not per cell.
-    if (plan.edits.length > 0) onCommitMany(plan.edits);
+    if (plan.edits.length > 0) {
+      onCommitMany(plan.edits);
+      setPasted((prev) => ({ id: prev.id + 1, cells: new Set(plan.edits.map((p) => `${p.productId}:${p.key}`)) }));
+    }
 
     // Body stays a one-line summary; the per-cell reasons hang off its own
     // tooltip, so a 40-skip paste explains itself without filling the screen.
@@ -1134,7 +1080,8 @@ export function StockGrid({
       const colIndex = colKeys.indexOf(key);
       if (e.key === "Enter" || e.key === "ArrowDown") {
         e.preventDefault();
-        const nextId = rowIds[rowIndex + 1];
+        // -1: this row's own category was closed around the cell, so there is no next row to speak of.
+        const nextId = rowIndex === -1 ? undefined : rowIds[rowIndex + 1];
         if (nextId !== undefined) focusCell(nextId, key);
         e.currentTarget.blur();
       } else if (e.key === "ArrowUp") {
@@ -1156,7 +1103,7 @@ export function StockGrid({
 
   return (
     <>
-      {selected.length > 0 && (
+      {selection.showBar && (
         <GridSelectionBar
           count={selected.length}
           fillTargets={
@@ -1169,7 +1116,7 @@ export function StockGrid({
           onFill={fillSelected}
           onClearCells={clearSelectedCells}
           onCopy={copySelected}
-          onDeselect={deselect}
+          onDeselect={selection.clear}
         />
       )}
       <RowGlowScroll focusStorageKey={focusStorageKey}>
@@ -1417,15 +1364,15 @@ export function StockGrid({
                     >
                       <td
                         className="ae-cell-sku ae-sticky-sku ae-row-pick"
-                        onMouseDown={(e) => onRowPress(e, row.product.id)}
-                        onMouseEnter={() => onRowEnter(row.product.id)}
+                        onMouseDown={(e) => selection.press(e, row.product.id)}
+                        onMouseEnter={(e) => selection.enter(e, row.product.id)}
                       >
                         {row.product.sku ?? ZERO_DASH}
                       </td>
                       <td
                         className="ae-cell-name ae-sticky-name ae-row-pick"
-                        onMouseDown={(e) => onRowPress(e, row.product.id)}
-                        onMouseEnter={() => onRowEnter(row.product.id)}
+                        onMouseDown={(e) => selection.press(e, row.product.id)}
+                        onMouseEnter={(e) => selection.enter(e, row.product.id)}
                         title="Click to select the row - Shift+click for a range, Ctrl+click to add"
                       >
                         {row.product.name}
@@ -1497,6 +1444,7 @@ export function StockGrid({
                                 historyTable={historyTable}
                                 recordId={recordIdOf(row)}
                                 onCellMenu={openCellMenu}
+                                pasteId={pasteIdOf(row.product.id, col.key)}
                               />
                             </td>
                           );
@@ -1540,6 +1488,7 @@ export function StockGrid({
                                   historyTable={historyTable}
                                   recordId={recordIdOf(row)}
                                   onCellMenu={openCellMenu}
+                                  pasteId={pasteIdOf(row.product.id, key)}
                                 />
                               </td>
                             ))}

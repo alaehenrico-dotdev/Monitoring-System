@@ -10,19 +10,27 @@
  * drafts in sessionStorage again, exactly as if the tab had never closed.
  *
  * Rules that keep this from ever doing damage:
- *  - A backup is only restored for the user who made it.
+ *  - A backup is only restored for the user who made it, and is kept under
+ *    that user's id, so two people's edits to the same sheet never overwrite
+ *    each other.
+ *  - The staged edits in a tab belong to the user who was signed in when they
+ *    were made: if somebody else signs in on it they are parked for their
+ *    owner first, never shown to (or saved by) the new person.
+ *  - Nobody's backup is removed because another person signed in or out.
  *  - A backup is only restored into a tab that has no staged edits of its
  *    own for that key (never overwrites newer work).
  *  - A backup owned by a tab that is still open (recent heartbeat) is left
  *    alone, so two open tabs don't steal each other's drafts.
  *  - Backups older than a week are dropped.
  *  - Saving, discarding, logging out and Data Reset all remove the staged
- *    edits from sessionStorage; the next sync (or clearDraftBackups) removes
- *    the matching backup, so already-saved work is not resurrected.
+ *    edits from sessionStorage; the next sync (or discardDraftBackups /
+ *    clearDraftBackups) removes the matching backup, so already-saved work is
+ *    not resurrected.
  *
  * Restored edits keep their baselines, so the pages' existing conflict
  * detection still flags anything someone else changed in the meantime.
  */
+import { clearAllHistory } from "./sessionHistory";
 import { ENTRY_PREFIX, MANUAL_COUNT_PREFIX } from "./unsavedWork";
 
 // Must stay in sync with the keys those pages/hooks write (see the header of
@@ -36,7 +44,15 @@ const TRACKED_PREFIXES = [
   EXTRA_COLUMNS_PREFIX,
 ];
 
+/// A backup's key is this, the owner's user id, and the staged key it copies
+/// ("ala-eh-draft-bak:7:ala-eh-pending:..."). Older versions left the id out of
+/// the key (it was only inside the value); those are still read.
 const BACKUP_PREFIX = "ala-eh-draft-bak:";
+/// sessionStorage: whose staged edits this tab holds.
+const OWNER_KEY = "ala-eh-draft-owner";
+/// sessionStorage: parked edits that could not be copied to localStorage (it is
+/// full), set aside in this tab under their owner's id.
+const STASH_PREFIX = "ala-eh-draft-stash:";
 const ALIVE_PREFIX = "ala-eh-tab-alive:";
 const TAB_ID_KEY = "ala-eh-tab-id";
 /// Owner value for backups parked by a deliberate log out - no tab is "alive"
@@ -46,6 +62,10 @@ const PARKED = "parked";
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 /// A tab counts as open if it wrote its heartbeat this recently.
 const ALIVE_WINDOW_MS = 20_000;
+/// A hidden tab's timers run as rarely as once a minute, so its heartbeat is
+/// dated this far ahead: it still counts as open until the next one. A visible
+/// tab's is not, so edits from a crash can be restored soon afterwards.
+const HIDDEN_AHEAD_MS = 3 * 60_000;
 
 interface Backup {
   value: string;
@@ -106,6 +126,21 @@ function backupKeys(): string[] {
   return keys;
 }
 
+const backupKeyFor = (userId: number, key: string) =>
+  `${BACKUP_PREFIX}${userId}:${key}`;
+
+/// The staged key a backup copies, whichever format its own key is in.
+const originalKeyOf = (backupKey: string) =>
+  backupKey.slice(BACKUP_PREFIX.length).replace(/^\d+:/, "");
+
+/// This tab's backups of one user's edits.
+function ownBackups(userId: number, tab: string): string[] {
+  return backupKeys().filter((k) => {
+    const b = readBackup(localStorage.getItem(k));
+    return b !== null && b.tab === tab && b.uid === userId;
+  });
+}
+
 function isTabAlive(tab: string, now: number): boolean {
   const beat = Number(localStorage.getItem(ALIVE_PREFIX + tab));
   return Number.isFinite(beat) && beat > 0 && now - beat < ALIVE_WINDOW_MS;
@@ -121,32 +156,31 @@ export function syncDraftBackup(userId: number): void {
   try {
     const me = tabId();
     const now = Date.now();
-    localStorage.setItem(ALIVE_PREFIX + me, String(now));
+    const hidden = document.visibilityState === "hidden";
+    localStorage.setItem(ALIVE_PREFIX + me, String(hidden ? now + HIDDEN_AHEAD_MS : now));
 
     const live = new Set<string>();
     for (const key of sessionKeys()) {
       const value = sessionStorage.getItem(key);
       if (value === null) continue;
-      live.add(key);
-      const existing = readBackup(localStorage.getItem(BACKUP_PREFIX + key));
+      const backupKey = backupKeyFor(userId, key);
+      live.add(backupKey);
+      const existing = readBackup(localStorage.getItem(backupKey));
       if (
         existing &&
         existing.value === value &&
-        existing.tab === me &&
-        existing.uid === userId
+        existing.tab === me
       )
         continue;
       const next: Backup = { value, uid: userId, tab: me, at: now };
-      localStorage.setItem(BACKUP_PREFIX + key, JSON.stringify(next));
+      localStorage.setItem(backupKey, JSON.stringify(next));
     }
 
     // Edits this tab no longer has staged were saved or discarded - their
-    // backup must go too. Backups owned by other tabs (or parked) stay put.
-    for (const k of backupKeys()) {
-      if (live.has(k.slice(BACKUP_PREFIX.length))) continue;
-      const b = readBackup(localStorage.getItem(k));
-      if (!b || b.tab === me) localStorage.removeItem(k);
-    }
+    // backup must go too (as must one under an older version's key, now copied
+    // above). Other tabs', other people's and parked backups stay put.
+    for (const k of ownBackups(userId, me))
+      if (!live.has(k)) localStorage.removeItem(k);
 
     // Heartbeats of tabs that closed long ago.
     for (let i = localStorage.length - 1; i >= 0; i--) {
@@ -170,31 +204,66 @@ export function releaseTab(): void {
   }
 }
 
+/// Whose staged edits this tab holds. Falls back to its own backups for edits
+/// staged before the owner was written down.
+function stagedOwner(): number | null {
+  const marked = Number(sessionStorage.getItem(OWNER_KEY));
+  if (Number.isInteger(marked) && marked > 0) return marked;
+  const staged = new Set(sessionKeys());
+  const me = tabId();
+  for (const k of backupKeys()) {
+    const b = readBackup(localStorage.getItem(k));
+    if (b && b.tab === me && staged.has(originalKeyOf(k))) return b.uid;
+  }
+  return null;
+}
+
 /**
  * Puts backed-up edits for `userId` back into this tab's sessionStorage.
  * Call it after sign-in and BEFORE the pages mount - they read their drafts
  * once, when they mount. Returns how many sheets (a sheet = one page's
  * date/shift) were restored, for the "recovered" notice.
+ *
+ * Edits a different person left staged in this tab (their session ended and the
+ * page was reloaded, so nothing parked them) are parked for them first.
  */
 export function restoreDraftBackup(userId: number): number {
   let restoredSheets = 0;
   try {
+    const owner = stagedOwner();
+    if (owner !== null && owner !== userId) parkDraftsForLogout(owner);
+    sessionStorage.setItem(OWNER_KEY, String(userId));
+
+    const stash = `${STASH_PREFIX}${userId}:`;
+    for (const k of Object.keys(sessionStorage)) {
+      if (!k.startsWith(stash)) continue;
+      const original = k.slice(stash.length);
+      const value = sessionStorage.getItem(k);
+      sessionStorage.removeItem(k);
+      if (value !== null && sessionStorage.getItem(original) === null)
+        sessionStorage.setItem(original, value);
+    }
+
     const me = tabId();
     const now = Date.now();
+    const mine: { k: string; b: Backup }[] = [];
     for (const k of backupKeys()) {
       const b = readBackup(localStorage.getItem(k));
-      if (!b || now - b.at > MAX_AGE_MS) {
-        localStorage.removeItem(k);
-        continue;
-      }
-      if (b.uid !== userId) continue;
+      if (!b || now - b.at > MAX_AGE_MS) localStorage.removeItem(k);
+      else if (b.uid === userId) mine.push({ k, b });
+    }
+    // Newest first: an older version's key can hold an earlier copy of a sheet.
+    mine.sort((x, y) => y.b.at - x.b.at);
+    for (const { k, b } of mine) {
       if (b.tab !== me && isTabAlive(b.tab, now)) continue;
 
-      const original = k.slice(BACKUP_PREFIX.length);
+      const original = originalKeyOf(k);
       if (sessionStorage.getItem(original) !== null) continue; // newer work already here
 
       sessionStorage.setItem(original, b.value);
-      localStorage.setItem(k, JSON.stringify({ ...b, tab: me }));
+      const backupKey = backupKeyFor(userId, original);
+      localStorage.setItem(backupKey, JSON.stringify({ ...b, tab: me }));
+      if (k !== backupKey) localStorage.removeItem(k);
       if (
         original.startsWith(ENTRY_PREFIX) ||
         original.startsWith(MANUAL_COUNT_PREFIX)
@@ -216,24 +285,43 @@ export function restoreDraftBackup(userId: number): number {
 export function parkDraftsForLogout(userId: number): void {
   try {
     syncDraftBackup(userId);
-    const me = tabId();
-    for (const k of backupKeys()) {
+    for (const k of ownBackups(userId, tabId())) {
       const b = readBackup(localStorage.getItem(k));
-      if (b && b.tab === me && b.uid === userId)
-        localStorage.setItem(k, JSON.stringify({ ...b, tab: PARKED }));
+      if (b) localStorage.setItem(k, JSON.stringify({ ...b, tab: PARKED }));
     }
-    for (const k of sessionKeys()) sessionStorage.removeItem(k);
+    for (const k of sessionKeys()) {
+      const value = sessionStorage.getItem(k);
+      const backup = readBackup(localStorage.getItem(backupKeyFor(userId, k)));
+      sessionStorage.removeItem(k);
+      if (value !== null && backup?.value !== value)
+        sessionStorage.setItem(`${STASH_PREFIX}${userId}:${k}`, value);
+    }
+    // Undo history could put the same edits back on screen.
+    clearAllHistory();
+    sessionStorage.removeItem(OWNER_KEY);
   } catch {
     // Best effort.
   }
 }
 
-/// Drops every backup. For deliberate discards: a confirmed log out and Data
-/// Reset (where restoring would write edits against data that no longer
-/// exists).
+/// Drops the backups of the edits `userId` had staged in this tab: a confirmed
+/// log out, where they were just told those edits are discarded. Everyone
+/// else's, and their own from another open tab, are left alone.
+export function discardDraftBackups(userId: number): void {
+  try {
+    for (const k of ownBackups(userId, tabId())) localStorage.removeItem(k);
+  } catch {
+    // Best effort.
+  }
+}
+
+/// Drops every backup, whoever made it. For Data Reset and Restore, where
+/// restoring would write edits against data that no longer exists.
 export function clearDraftBackups(): void {
   try {
     for (const k of backupKeys()) localStorage.removeItem(k);
+    for (const k of Object.keys(sessionStorage))
+      if (k.startsWith(STASH_PREFIX)) sessionStorage.removeItem(k);
   } catch {
     // Best effort.
   }

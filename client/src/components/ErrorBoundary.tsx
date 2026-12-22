@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { colors, fonts } from "../theme";
+import { isChunkLoadError, reloadOnceForNewVersion } from "../utils/chunkReload";
 import { reportClientError } from "../utils/errorReporter";
 
 interface Props {
@@ -34,6 +35,8 @@ export class ErrorBoundary extends Component<Props, State> {
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("Unhandled UI error:", error, info.componentStack);
     reportClientError("boundary", error);
+    // A tab left open across a deploy: the page it wants belongs to a version that is gone.
+    if (isChunkLoadError(error)) reloadOnceForNewVersion();
   }
 
   handleReload = () => {

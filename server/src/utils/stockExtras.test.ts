@@ -55,6 +55,10 @@ describe("the main column is the sum of its extras", () => {
     });
   });
 
+  it("rounds each total to centavos, so 0.1 + 0.2 equals the stored 0.3", () => {
+    expect(totalsFromExtras([extra("rts", 1, 0.1), extra("rts", 2, 0.2)])).toEqual({ rts: 0.3 });
+  });
+
   it("is an empty set of totals when nothing was sent, so no column is overridden", () => {
     expect(totalsFromExtras([])).toEqual({});
   });

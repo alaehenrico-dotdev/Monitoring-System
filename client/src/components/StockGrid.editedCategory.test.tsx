@@ -73,6 +73,7 @@ describe("StockGrid - a category with unsaved edits", () => {
     fireEvent.click(bar("Sauces"));
     return vi.waitFor(() => expect(hidden("Soy")).toBe(true)).then(() => {
       fireEvent.mouseDown(screen.getByText("Soy"), { button: 0 });
+      fireEvent.mouseUp(window);
       expect(document.querySelectorAll("tr.ae-row-selected").length).toBe(0);
     });
   });

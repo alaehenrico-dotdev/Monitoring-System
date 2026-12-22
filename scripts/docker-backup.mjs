@@ -44,13 +44,17 @@ function stamp() {
   return new Date().toISOString().replace(/[-:]/g, "").replace("T", "_").slice(0, 15);
 }
 
+// mysqldump writes this line last, so a dump without it was cut short. In a pipe the shell only sees
+// gzip's status, and a partial dump still makes a perfectly valid .gz - this is what tells them apart.
+const WHOLE_DUMP = `gunzip -c ${IN_CONTAINER} | tail -n 5 | grep -q "^-- Dump completed"`;
+
 function backup(label = "") {
   inDb("mysqladmin ping -h 127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\" --silent");
   mkdirSync(DIR, { recursive: true });
   const file = path.join(DIR, `docker_db_backup_${stamp()}${label ? `_${label}` : ""}.sql.gz`);
   const bytes = Number(
     inDb(
-      `MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqldump -uroot --single-transaction --routines --triggers --no-tablespaces ${APP_DB} | gzip > ${IN_CONTAINER} && gzip -t ${IN_CONTAINER} && wc -c < ${IN_CONTAINER}`,
+      `MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqldump -uroot --single-transaction --routines --triggers --no-tablespaces ${APP_DB} | gzip > ${IN_CONTAINER} && gzip -t ${IN_CONTAINER} && ${WHOLE_DUMP} && wc -c < ${IN_CONTAINER}`,
     ),
   );
   run(["cp", `db:${IN_CONTAINER}`, file]);
@@ -76,7 +80,11 @@ function restore(file, database, confirmed) {
   if (database === APP_DB) backup("pre-restore");
   run(["cp", file, `db:${IN_CONTAINER}`]);
   try {
-    inDb(`gzip -t ${IN_CONTAINER}`);
+    try {
+      inDb(`gzip -t ${IN_CONTAINER} && ${WHOLE_DUMP}`);
+    } catch {
+      throw new Error(`${file} is damaged or incomplete (no "Dump completed" line); nothing was changed.`);
+    }
     inDb(
       `MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -e "DROP DATABASE IF EXISTS ${database}; CREATE DATABASE ${database} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;" && gunzip -c ${IN_CONTAINER} | MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot ${database}`,
     );

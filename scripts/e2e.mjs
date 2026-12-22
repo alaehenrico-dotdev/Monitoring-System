@@ -76,6 +76,10 @@ async function main() {
   const serverRoot = fileURLToPath(new URL("../server/", import.meta.url));
   const tsxCli = fileURLToPath(new URL("../node_modules/tsx/dist/cli.mjs", import.meta.url));
   const port = new URL(baseUrl).port || "4000";
+  // Something already answering here (a dev server) would get every request below, the database
+  // restore included, while the server started for this run fails to open the port.
+  const inUse = await fetch(baseUrl).then(() => true, () => false);
+  assert.ok(!inUse, `Something is already running at ${baseUrl}. Stop it, or set E2E_API_URL to a free port, e.g. http://127.0.0.1:4499`);
   const server = spawn(process.execPath, [tsxCli, "src/server.ts"], {
     cwd: serverRoot,
     env: { ...process.env, PORT: port },

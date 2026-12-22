@@ -12,10 +12,14 @@ const prismaMock = vi.hoisted(() => {
   m.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(m));
   return m;
 });
-vi.mock("../lib/prisma", () => ({ prisma: prismaMock }));
+vi.mock("../lib/prisma", () => ({
+  prisma: prismaMock,
+  serializableTransaction: (fn: (tx: unknown) => unknown) => prismaMock.$transaction(fn),
+}));
 vi.mock("../lib/realtime", () => ({ broadcastRealtimeEvent: vi.fn(), SCOPES: new Proxy({}, { get: () => [] }) }));
 const closePeriod = vi.hoisted(() => vi.fn());
-vi.mock("./dayLock.service", () => ({ closePeriod }));
+const finishState = vi.hoisted(() => vi.fn());
+vi.mock("./dayLock.service", () => ({ closePeriod, finishState }));
 const buildDailyReport = vi.hoisted(() => vi.fn());
 vi.mock("./reports.service", () => ({ buildDailyReport }));
 const saveSnapshot = vi.hoisted(() => vi.fn());
@@ -55,6 +59,7 @@ beforeEach(() => {
   prismaMock.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(prismaMock));
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
+  finishState.mockReset().mockResolvedValue("same");
   backlog();
 });
 
@@ -174,6 +179,13 @@ describe("finishThrough", () => {
     prismaMock.dailyOnlineStock.groupBy.mockResolvedValue([]);
     expect(await finishThrough(D("2026-10-14"), "ONLINE", 9)).toMatchObject({ finished: 0 });
     expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("locks nothing when entries changed after the list was checked", async () => {
+    finishState.mockResolvedValueOnce("before").mockResolvedValueOnce("after");
+    await expect(finishThrough(D("2026-10-14"), "ONLINE", 7, { acknowledgeWarnings: true })).rejects.toMatchObject({ status: 409 });
+    expect(closePeriod).not.toHaveBeenCalled();
+    expect(saveSnapshot).not.toHaveBeenCalled();
   });
 
   it("locks nothing if a period fails part way (the whole transaction rolls back)", async () => {

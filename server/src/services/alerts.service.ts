@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import webpush from "web-push";
 import { env } from "../config/env";
 import { getOrSet } from "../lib/cache";
+import { serverErrorsInLast } from "../lib/metrics";
 import { prisma } from "../lib/prisma";
 import { toDateOnlyString } from "../utils/date";
 import { HttpError } from "../utils/HttpError";
@@ -9,9 +10,29 @@ import { isAllowedPushEndpoint } from "../utils/pushEndpoint";
 import { getActionQueue, localToday, type QueueItem } from "./actionQueue.service";
 import { findStockDrift } from "./reconcile.service";
 
-/// Everything an admin should look at: the Admin Queue plus stock figures that do not add up.
+/// Everything an admin should look at: the Admin Queue, stock figures that do not add up, and the
+/// server itself failing.
 export interface AlertItem extends Omit<QueueItem, "kind"> {
-  kind: QueueItem["kind"] | "drift";
+  kind: QueueItem["kind"] | "drift" | "server";
+}
+
+/// This many failed requests in the last 15 minutes is a problem, not one unlucky save.
+const SERVER_ERRORS_TO_ALERT = 5;
+const SERVER_ERROR_MINUTES = 15;
+
+function serverItems(): AlertItem[] {
+  const errors = serverErrorsInLast(SERVER_ERROR_MINUTES);
+  if (errors < SERVER_ERRORS_TO_ALERT) return [];
+  return [
+    {
+      id: "server-errors",
+      kind: "server",
+      severity: "high",
+      title: `The server failed ${errors} requests in the last ${SERVER_ERROR_MINUTES} minutes`,
+      detail: "Saves or pages may be failing for people. Check the server log (pm2 logs) for lines with \"level\":\"error\".",
+      link: "/admin-queue",
+    },
+  ];
 }
 
 const CHECK_EVERY_MS = 15 * 60 * 1000;
@@ -45,7 +66,7 @@ async function computeAlerts(now: Date) {
     detail: d.problem,
     link: d.location === "OFFLINE" ? `/offline?date=${d.date}&shift=${d.shift}` : `/online?date=${d.date}&shift=${d.shift}`,
   }));
-  const items: AlertItem[] = [...queue.items, ...driftItems];
+  const items: AlertItem[] = [...serverItems(), ...queue.items, ...driftItems];
   return { generatedAt: now.toISOString(), total: items.length, urgent: items.filter(isUrgent).length, items };
 }
 

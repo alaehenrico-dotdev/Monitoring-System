@@ -16,7 +16,11 @@ export function toNum(value: unknown): number {
 /// figure to 2dp (matching the column) before it's returned - in particular
 /// before isNegativeStock ever sees it - keeps that noise from being
 /// mistaken for a real (if tiny) over-issue.
-function round2(value: number): number {
+///
+/// Every formula below ends here, so this is also where a figure that is not a number is stopped:
+/// carried on, it would turn every later opening into nonsense too.
+export function round2(value: number): number {
+  if (!Number.isFinite(value)) throw new Error("Stock calculation produced a figure that is not a number");
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 

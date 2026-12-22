@@ -24,6 +24,7 @@ vi.mock("../lib/realtime", () => ({ broadcastRealtimeEvent: vi.fn(), SCOPES: new
 
 import { productRepository } from "../repositories/productRepository";
 import { recordChange } from "./changeLog.service";
+import { broadcastRealtimeEvent } from "../lib/realtime";
 import { createProduct, deactivateProduct, deleteProductPermanently, listProducts, updateProduct } from "./products.service";
 
 beforeEach(() => {
@@ -129,6 +130,7 @@ describe("updateProduct", () => {
       expect.objectContaining({ action: "UPDATE", oldValue: existing, newValue: updated }),
     );
     expect(result).toBe(updated);
+    expect(broadcastRealtimeEvent).toHaveBeenCalledTimes(1); // open grids pick the change up without a reload
   });
 });
 

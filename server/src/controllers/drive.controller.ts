@@ -4,6 +4,7 @@ import { env } from "../config/env";
 import { DriveApiError, DriveAuthError } from "../lib/googleDrive";
 import { HttpError } from "../utils/HttpError";
 import { parseDateOnly } from "../utils/date";
+import { assertAdminPassword } from "../services/adminPassword.service";
 import {
   completeConnect,
   disconnect,
@@ -33,7 +34,14 @@ export async function getDriveStatus(_req: Request, res: Response) {
   res.json(await getStatus());
 }
 
+const connectSchema = z.object({ password: z.string().min(1) });
+
+/// The connected account receives a copy of the whole database, so like the backup download this
+/// needs the admin's own password: a stolen session must not be able to point it at another Drive.
 export async function postDriveConnect(req: Request, res: Response) {
+  const parsed = connectSchema.safeParse(req.body);
+  if (!parsed.success) throw HttpError.badRequest("Your password is required to connect Google Drive");
+  await assertAdminPassword(req.user!.id, parsed.data.password);
   res.json({ url: startConnect(req.user!.id) });
 }
 

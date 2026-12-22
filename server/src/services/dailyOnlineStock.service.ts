@@ -13,9 +13,11 @@ import { holdLockedTransfers, requestHeldTransfers, type HeldTransfer } from "./
 import { isNoopSave } from "../utils/noopSave";
 import { broadcastRealtimeEvent, SCOPES } from "../lib/realtime";
 import { propagateOpeningStock } from "./manualCounts.service";
+import { dropOutdatedSplits } from "./splitColumns.service";
 import { HttpError } from "../utils/HttpError";
 import {
   columnKeysOf,
+  EXTRA_COLUMNS,
   flattenExtras,
   layoutCells,
   layoutCellsFor,
@@ -258,9 +260,12 @@ export async function saveOnlineEntry(
   // Columns whose stored amounts this save replaces: the ones it sent amounts
   // for, plus the ones it asked to clear ("Save total only").
   const touchedColumns = [...new Set([...columnKeysOf(extras), ...(input.clearExtraColumns ?? [])])];
-  const priorExtras = touchedColumns.length
-    ? await dailyStockExtraRepository.findForProduct("ONLINE", productId, entryDate, shift, db)
-    : [];
+  const storedExtraRows = existing ? await dailyStockExtraRepository.findForProduct("ONLINE", productId, entryDate, shift, db) : [];
+  const plainTotals = Object.fromEntries(
+    EXTRA_COLUMNS.ONLINE.filter((c) => !touchedColumns.includes(c)).map((c) => [c, merged[c as keyof OnlineFigures]]),
+  );
+  const outdated = await dropOutdatedSplits("ONLINE", { productId, entryDate, shift }, plainTotals, storedExtraRows, db);
+  const priorExtras = [...storedExtraRows.filter((e) => touchedColumns.includes(e.columnKey)), ...outdated];
   await dailyStockExtraRepository.replaceColumns("ONLINE", productId, entryDate, shift, touchedColumns, extras, userId, db);
   await sheetExtraColumnRepository.sync("ONLINE", entryDate, shift, extras, input.clearExtraColumns ?? [], db);
 
@@ -357,6 +362,8 @@ async function mirrorTransferToOffline(
     encodedById: existing?.encodedById ?? userId,
   };
   const saved = await dailyOfflineStockRepository.upsert(existing?.id, data, db);
+  const storedExtraRows = existing ? await dailyStockExtraRepository.findForProduct("OFFLINE", productId, entryDate, shift, db) : [];
+  const outdated = await dropOutdatedSplits("OFFLINE", { productId, entryDate, shift }, mirrored, storedExtraRows, db);
 
   await recordChange(
     {
@@ -364,7 +371,7 @@ async function mirrorTransferToOffline(
       recordId: saved.id,
       action: existing ? "UPDATE" : "CREATE",
       changedById: userId,
-      oldValue: existing,
+      oldValue: existing && outdated.length ? { ...existing, ...flattenExtras(outdated) } : existing,
       newValue: saved,
     },
     db,

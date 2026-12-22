@@ -16,6 +16,9 @@ vi.mock("../services/drive.service", () => ({
   updateSettings: vi.fn(),
 }));
 
+const own = vi.hoisted(() => ({ assertAdminPassword: vi.fn() }));
+vi.mock("../services/adminPassword.service", () => own);
+
 import { DriveApiError, DriveAuthError } from "../lib/googleDrive";
 import * as drive from "../services/drive.service";
 import { HttpError } from "../utils/HttpError";
@@ -38,12 +41,20 @@ function call<T>(handler: (req: Request, res: Response) => T, req: Record<string
 beforeEach(() => vi.clearAllMocks());
 
 describe("postDriveConnect", () => {
-  it("hands back the Google consent address for the signed-in admin", async () => {
+  it("hands back the Google consent address once the signed-in admin's password is checked", async () => {
     vi.mocked(drive.startConnect).mockReturnValue("https://accounts.google.com/o/oauth2/v2/auth?x=1");
-    const { res, done } = call(postDriveConnect, {});
+    const { res, done } = call(postDriveConnect, { body: { password: "my-pw" } });
     await done;
+    expect(own.assertAdminPassword).toHaveBeenCalledWith(7, "my-pw");
     expect(drive.startConnect).toHaveBeenCalledWith(7);
     expect(res.json).toHaveBeenCalledWith({ url: "https://accounts.google.com/o/oauth2/v2/auth?x=1" });
+  });
+
+  it("starts nothing without the admin's password, or with a wrong one", async () => {
+    await expect(call(postDriveConnect, {}).done).rejects.toMatchObject({ status: 400 });
+    own.assertAdminPassword.mockRejectedValueOnce(HttpError.forbidden("Incorrect password"));
+    await expect(call(postDriveConnect, { body: { password: "nope" } }).done).rejects.toMatchObject({ status: 403 });
+    expect(drive.startConnect).not.toHaveBeenCalled();
   });
 });
 

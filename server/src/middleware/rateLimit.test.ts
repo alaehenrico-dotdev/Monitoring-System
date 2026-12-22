@@ -231,6 +231,25 @@ describe("the shipped limiters trip at their configured threshold and reset afte
     });
   });
 
+  it("counts every spelling the database takes for the same username in one bucket", async () => {
+    const { authLimiter } = await loadLimiters({ RATE_LIMIT_LOGIN_MAX: "1", RATE_LIMIT_LOGIN_WINDOW_MS: "60000" });
+    const app = express();
+    app.use(express.json());
+    app.post("/login", authLimiter, (_req, res) => {
+      res.json({ ok: true });
+    });
+    await withServer(app, async (baseUrl) => {
+      const login = async (username: string) =>
+        (await hit(`${baseUrl}/login`, 1, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username }) }))[0];
+      expect(await login("admin")).toBe(200);
+      for (const same of ["ADMIN ", "\u00e1dmin", "a\u0301dmin", "ad\u200bmin", "\uff41dmin"]) expect(await login(same)).toBe(429);
+      // Letters that cannot be folded share one bucket, so switching between them gains nothing.
+      expect(await login("\u0142ucy")).toBe(200);
+      expect(await login("\u00f8scar")).toBe(429);
+      expect(await login("encoder")).toBe(200);
+    });
+  });
+
   it("passcodeLimiter - data reset passcode", async () => {
     const { passcodeLimiter } = await loadLimiters({ RATE_LIMIT_PASSCODE_MAX: "2", RATE_LIMIT_PASSCODE_WINDOW_MS: "1000" });
     const app = express();

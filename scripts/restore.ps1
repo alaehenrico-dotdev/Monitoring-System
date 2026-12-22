@@ -32,6 +32,31 @@ param(
 
 . "$PSScriptRoot\backup-common.ps1"
 
+# The tables a dump creates.
+function Get-DumpTables {
+    param([string]$Path)
+    $stream = [System.IO.File]::OpenRead($Path)
+    try {
+        if ($Path.EndsWith(".gz")) { $stream = New-Object System.IO.Compression.GZipStream($stream, [System.IO.Compression.CompressionMode]::Decompress) }
+        $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::UTF8)
+        while ($null -ne ($line = $reader.ReadLine())) {
+            if ($line.StartsWith("CREATE TABLE ") -and $line -match '^CREATE TABLE (IF NOT EXISTS )?`([^`]+)`') { $Matches[2] }
+        }
+    } finally {
+        $stream.Dispose()
+    }
+}
+
+function Invoke-MySqlQuery {
+    param([string]$Exe, $Db, [string]$Target, [string]$Sql)
+    $p = Start-MySqlProcess -Exe $Exe -Db $Db -Arguments @("--host", $Db.Host, "--port", $Db.Port, "--user", $Db.User, "--batch", "--skip-column-names", $Target, "-e", $Sql)
+    $errors = $p.StandardError.ReadToEndAsync()
+    $out = $p.StandardOutput.ReadToEnd()
+    $p.WaitForExit()
+    if ($p.ExitCode -ne 0) { throw "mysql exited with code $($p.ExitCode): $($errors.Result.Trim())" }
+    return $out.Trim()
+}
+
 try {
     $root = Get-BackupDir
     if ($List -or -not $File) {
@@ -87,6 +112,28 @@ try {
     }
     $proc.WaitForExit()
     if ($proc.ExitCode -ne 0) { throw "mysql exited with code $($proc.ExitCode): $($errTask.Result.Trim())" }
+
+    # The dump replaces only the tables it holds. One made by a newer version stays behind while the
+    # migration history goes back to not knowing it, and the next migrate then fails with "table
+    # already exists". So the tables a not-yet-applied migration will create, and the dump does not
+    # hold, are dropped (same rule as restore.sh and the API's own restore). Nothing else is touched.
+    $dumpTables = Get-DumpTables $File
+    if ($dumpTables -contains "_prisma_migrations") {
+        $applied = @((Invoke-MySqlQuery $mysqlExe $db $target "SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL") -split "\r?\n")
+        $leftOver = @()
+        foreach ($dir in Get-ChildItem (Join-Path $RepoRoot "server\prisma\migrations") -Directory) {
+            if ($applied -contains $dir.Name) { continue }
+            foreach ($m in Select-String -Path (Join-Path $dir.FullName "migration.sql") -Pattern '^CREATE TABLE `(\w+)`') {
+                $name = $m.Matches[0].Groups[1].Value
+                if ($dumpTables -notcontains $name) { $leftOver += "``$name``" }
+            }
+        }
+        if ($leftOver.Count -gt 0) {
+            $names = $leftOver -join ", "
+            Write-Log "Dropping tables newer than this backup (the migrations create them again): $names"
+            Invoke-MySqlQuery $mysqlExe $db $target "SET FOREIGN_KEY_CHECKS = 0; DROP TABLE IF EXISTS $names;" | Out-Null
+        }
+    }
 
     Write-Log "Restore OK: '$target' now matches $File"
     if (-not $Database) { Write-Host "Start the API again if you stopped it:  pm2 start alaeh-stocks" }

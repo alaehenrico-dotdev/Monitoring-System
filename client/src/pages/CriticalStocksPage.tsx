@@ -103,9 +103,19 @@ export function CriticalStocksPage() {
     setError(null);
   });
   useEffect(() => {
+    // Ignore a reply that lands after the date changed, or a slow one for the old
+    // date would show its figures under the new date's heading.
+    let cancelled = false;
     getTotalStocks(date)
-      .then(setRows)
-      .catch((e) => setError(e instanceof Error ? e.message : "Failed to load stocks"));
+      .then((data) => {
+        if (!cancelled) setRows(data);
+      })
+      .catch((e) => {
+        if (!cancelled) setError(e instanceof Error ? e.message : "Failed to load stocks");
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [date, realtimeVersion, refreshTick]);
 
   const parsed = Number(thresholdText);

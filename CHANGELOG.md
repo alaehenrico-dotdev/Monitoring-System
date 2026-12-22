@@ -1,5 +1,137 @@
 # Changelog
 
+## 2.12.1 - 2026-12-22
+
+**Upgrading a running server:** run the normal deploy. No migrations and no new settings.
+
+### Changed
+- Headings wrap into even lines and figures in tables line up.
+- People who ask their device for less motion get no colour or size transitions.
+- Buttons are at least 40 px tall on touch screens.
+
+## 2.12.0 - 2026-12-22
+
+**Upgrading a running server:** run the normal deploy. No migrations and no new settings.
+
+### Added
+- **Server alert.** Admins see it in the bell when 5 or more requests fail within 15 minutes.
+- **Hourly summary in the log:** requests, errors, response times and memory (docs/OPERATIONS.md, section 4).
+- **Load test:** `npm run load:test` reads the main pages as many people at once. It only reads and only runs against this computer.
+
+### Changed
+- Google Drive calls have a time limit, are tried again when that is safe, and Drive is left alone for 3 minutes after 5 failed calls in a row.
+- Saves that collide wait briefly before trying again; pages ask once more when the server is restarting; an email is tried again only if the mail server was never reached.
+- A stock result that is not a number is stopped before it is saved.
+
+## 2.11.6 - 2026-12-22
+
+**Upgrading a running server:** run the normal deploy. No migrations and no new settings.
+
+### Changed
+- Saved cells pulse twice and then keep a steady gold glow, instead of pulsing until they are edited again.
+- The background emblem and the logo's still picture are smaller files (633 KB down to 300 KB together).
+
+## 2.11.5 - 2026-12-22
+
+**Upgrading a running server:** run the normal deploy. No migrations and no new settings.
+
+### Fixed
+- **One click on a row selects one row.** The "1 row selected" bar pushed the table down while the button was still held, so the click counted as a drag over three rows. The bar now waits until the button is let go. Double-clicking no longer picks another row either.
+
+## 2.11.4 - 2026-12-22
+
+**Upgrading a running server:** run the normal deploy. No migrations and no new settings. When Caddy is used, run `caddy validate` and reload it: files under /assets that no longer exist are now a 404.
+
+### Fixed
+- A tab left open during an update can still open pages it had not visited yet, or reloads once to get the new version.
+- Tapping a notification opens the right page.
+
+### Changed
+- Tables no longer keep the browser busy while nothing happens, and the search button's gold ring turns without repainting the header.
+- The dashboard asks only for the few latest changes, and pages no longer load twice on opening.
+
+## 2.11.3 - 2026-12-22
+
+**Upgrading a running server:** run the normal deploy. No migrations and no new settings.
+
+### Fixed
+- Consolidated and Critical Stocks no longer show a slow answer for the old date under the new one.
+- Daily Out and Variance Ledger no longer get stuck loading when the same filter is picked again.
+- Admin Queue and Variance Report open on the business date after midnight.
+- A live update during Generate no longer drops the report's PDF or Drive copy.
+- **CSV import** reads "1,234", lists the cells it could not read, and Undo puts empty cells back as empty.
+
+### Security
+- Text that starts like a formula is made harmless in CSV and Excel exports.
+
+## 2.11.2 - 2026-12-22
+
+**Upgrading a running server:** run the normal deploy. No migrations and no new settings.
+
+### Fixed
+- **Unsaved edits belong to the person who typed them.** Someone else signing in on the same PC, in the same or another tab, can no longer see, save or erase them.
+- **Save sends everything once,** also after a double click, and the save shortcut includes the figure still being typed.
+- Added columns and their names stay with their own sheet, and move along when edits are carried to another date.
+- A pasted figure replaces what was half-typed in the cell; the arrows on a number cell save their change.
+- Production entry keeps its amounts after a reload and never saves one batch twice.
+- Esc closes only the top dialog, and scrolling inside a cell's history no longer closes it.
+- An auditor's phone left open past the shift change says its sheet is no longer the current one.
+
+## 2.11.1 - 2026-12-22
+
+**Upgrading a running server:** run the normal deploy. No migrations and no new settings. When Nginx is used, run `sudo nginx -t` and reload it: its config has a new block for Google Drive uploads.
+
+### Fixed
+- **Restoring an older backup** no longer breaks the next update: tables newer than the backup are removed first and created again.
+- Damaged or cut-short backups are refused, by the app and by the scripts.
+- A restore keeps this server's accounts and signed-in devices, and says so if it could not.
+- A stuck database dump is stopped after 30 minutes.
+- The Daily Report in Drive is replaced only after the new one is uploaded.
+- Data Reset also clears added columns, auditor submissions, movement entries, published audit copies and unlock requests.
+
+### Security
+- The database client used for a restore cannot run shell commands from the file and does not receive the server's secrets.
+
+## 2.11.0 - 2026-12-22
+
+**Upgrading a running server:** run the normal deploy. No migrations and no new settings.
+
+### Changed
+- **Creating a user, setting a password and connecting Google Drive** now ask for the admin's own password, so a stolen session alone is not enough.
+
+### Fixed
+- Deactivating an account takes effect on its very next request, and a reactivated account does not get its old sessions back.
+- Look-alike spellings of a username share one login limit.
+- Many password guesses sent at once are all counted.
+- Unreadable or too large requests get a clear 4xx answer instead of a server error.
+
+## 2.10.3 - 2026-12-22
+
+**Upgrading a running server:** run the normal deploy. No migrations and no new settings. Rows whose Delivery (Out) total was saved without its 6th to 10th columns correct themselves the next time they are saved, and later openings can change with them.
+
+### Fixed
+- **Delivery (Out) columns 6 to 10** stay in the total when another cell of the row is saved.
+- **Transfers:** saving a row no longer brings back an old transfer total on both pages.
+- **Finish day:** Online and Offline finishing at the same moment always leaves a saved Daily Report.
+- **Corrections:** approving and rejecting one request at once cannot leave the wrong figure, and approving an opening-stock request that came from an audit now changes the figure.
+- **Audits:** publishing or reverting one no longer overwrites entries being saved at the same time.
+- A repeated save that is still running is no longer run a second time beside the first.
+
+### Changed
+- Opening stock is looked up in the last 7 days first, which is much faster with years of history.
+
+## 2.10.2 - 2026-12-22
+
+**Upgrading a running server:** install Node 22 on the server first (docs/DEPLOY-VPS.md, section 0; Docker needs nothing), then run the normal deploy. No migrations and no new settings.
+
+### Changed
+- **Node 22.** Both Docker images, `.nvmrc` and the deploy guide now use Node 22; Node 20 no longer gets security fixes.
+- Client logic tests run in plain Node instead of a simulated browser, and dates in tests no longer depend on the PC's own language setting.
+- `npm run e2e` refuses to start when something is already running at its address, so it can never reach a dev server and its database.
+
+### Security
+- One high-severity npm audit finding cleared (lock file only).
+
 ## 2.10.1 - 2026-12-17
 
 **Upgrading a running server:** run the normal deploy. No migrations and no new settings.

@@ -9,8 +9,8 @@ import { useReadOnlyPhone } from "../hooks/useReadOnlyPhone";
  * The webm carries an alpha channel, so it's rendered as-is on whatever
  * surface it sits on - no circular clip (that would crop the 3D artwork)
  * and no backdrop. `muted` + `playsInline` are required for autoplay on
- * browsers/iOS; `/alaeh-logo-3d-poster.png` (also alpha, matching the video)
- * is the poster shown until the video loads.
+ * browsers/iOS; `/alaeh-logo-3d-poster.webp` (also alpha, matching the video)
+ * is the poster shown until the video loads. (The larger .png of it is the app/home-screen icon.)
  *
  * The outer `.ae-logo-mark` wrapper is kept because the header's hover
  * scale+glow CSS (`.ae-page-header-logo .ae-logo-mark` in index.css)
@@ -71,7 +71,7 @@ export function LogoMark({ size = 44 }: { size?: number; spin?: number }) {
       <video
         ref={videoRef}
         src={logoVideo}
-        poster="/alaeh-logo-3d-poster.png"
+        poster="/alaeh-logo-3d-poster.webp"
         autoPlay={!phone}
         loop
         muted

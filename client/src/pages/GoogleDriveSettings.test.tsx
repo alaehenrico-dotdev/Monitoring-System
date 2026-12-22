@@ -56,6 +56,12 @@ async function show(status: DriveStatus) {
   await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
 }
 
+/// Connecting asks for the admin's own password first.
+function confirmWith(password: string) {
+  fireEvent.change(screen.getByRole("dialog").querySelector('input[type="password"]') as HTMLInputElement, { target: { value: password } });
+  fireEvent.click(screen.getByRole("button", { name: "Continue to Google" }));
+}
+
 describe("before it is connected", () => {
   it("says the server needs setting up, and shows the redirect address to register with Google", async () => {
     await show({ ...base, configured: false });
@@ -64,11 +70,15 @@ describe("before it is connected", () => {
     expect(screen.queryByRole("button", { name: /Connect Google Drive/ })).toBeNull();
   });
 
-  it("offers Connect, and sends the browser to Google's consent address", async () => {
+  it("offers Connect, and sends the browser to Google's consent address once the password is given", async () => {
     api.startDriveConnect.mockResolvedValue({ url: "https://accounts.google.com/o/oauth2/v2/auth?state=abc" });
     await show(base);
     fireEvent.click(screen.getByRole("button", { name: /Connect Google Drive/ }));
+    expect(screen.getByRole("button", { name: "Continue to Google" })).toBeDisabled();
+    expect(api.startDriveConnect).not.toHaveBeenCalled();
+    confirmWith("my-admin-pw");
     await waitFor(() => expect(nav.goTo).toHaveBeenCalledWith("https://accounts.google.com/o/oauth2/v2/auth?state=abc"));
+    expect(api.startDriveConnect).toHaveBeenCalledWith("my-admin-pw");
   });
 
   it("warns, rather than letting it fail at Google, when opened from a LAN address", async () => {
@@ -91,6 +101,7 @@ describe("before it is connected", () => {
     api.startDriveConnect.mockRejectedValue(new Error("Google Drive is not set up on this server"));
     await show(base);
     fireEvent.click(screen.getByRole("button", { name: /Connect Google Drive/ }));
+    confirmWith("my-admin-pw");
     expect(await screen.findByText(/not set up on this server/)).toBeInTheDocument();
     expect(nav.goTo).not.toHaveBeenCalled();
   });
@@ -233,6 +244,7 @@ describe("once connected", () => {
     await show(connected({ lastError: "Google no longer accepts this connection - reconnect Google Drive." }));
     expect(screen.getByRole("alert")).toHaveTextContent(/reconnect Google Drive/);
     fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
+    confirmWith("my-admin-pw");
     await waitFor(() => expect(nav.goTo).toHaveBeenCalledWith("https://accounts.google.com/x"));
   });
 

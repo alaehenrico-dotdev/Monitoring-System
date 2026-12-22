@@ -1,5 +1,5 @@
 # Build context is the repo root:  docker build -f client/Dockerfile .
-FROM node:20-alpine AS build
+FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY client/package.json client/

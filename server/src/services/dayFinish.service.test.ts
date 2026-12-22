@@ -2,17 +2,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const prismaMock = vi.hoisted(() => {
   const m = {
-    dailyOnlineStock: { count: vi.fn(), findMany: vi.fn() },
-    dailyOfflineStock: { count: vi.fn(), findMany: vi.fn() },
+    dailyOnlineStock: { count: vi.fn(), findMany: vi.fn(), aggregate: vi.fn() },
+    dailyOfflineStock: { count: vi.fn(), findMany: vi.fn(), aggregate: vi.fn() },
     product: { count: vi.fn(), findMany: vi.fn() },
     manualCount: { findMany: vi.fn() },
-    dayClosure: { findUnique: vi.fn() },
+    dayClosure: { findUnique: vi.fn(), findMany: vi.fn() },
     $transaction: vi.fn(),
   };
   m.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(m));
   return m;
 });
-vi.mock("../lib/prisma", () => ({ prisma: prismaMock }));
+vi.mock("../lib/prisma", () => ({
+  prisma: prismaMock,
+  serializableTransaction: (fn: (tx: unknown) => unknown) => prismaMock.$transaction(fn),
+}));
 vi.mock("../lib/realtime", () => ({ broadcastRealtimeEvent: vi.fn(), SCOPES: new Proxy({}, { get: () => [] }) }));
 
 const closePeriod = vi.hoisted(() => vi.fn());
@@ -52,6 +55,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   prismaMock.dailyOnlineStock.findMany.mockResolvedValue([]);
   prismaMock.dailyOfflineStock.findMany.mockResolvedValue([]);
+  // Nothing changes between the checks and the lock, unless a test says otherwise.
+  prismaMock.dailyOnlineStock.aggregate.mockResolvedValue({ _count: { _all: 58 } });
+  prismaMock.dailyOfflineStock.aggregate.mockResolvedValue({ _count: { _all: 60 } });
+  prismaMock.dayClosure.findMany.mockResolvedValue([]);
 });
 
 const negativeRow = { productId: 3, remainingStock: "-5.00", product: { name: "APPLE" } };
@@ -70,6 +77,30 @@ describe("finishDay", () => {
     expect(closePeriod).toHaveBeenCalledWith(DATE, "NIGHT", { entriesOnly: true, userId: 7, location: "ONLINE" }, prismaMock);
     expect(saveSnapshot).toHaveBeenCalledWith(DATE, { date: "2026-10-14" }, 7, prismaMock);
     expect(result.finished).toBe(true);
+  });
+
+  it("starts over when the other page is finished meanwhile, so the day still gets its saved report", async () => {
+    summary(58, 60);
+    buildDailyReport.mockResolvedValue({ date: "2026-10-14" });
+    // The other encoder's lock lands after the checks and before this lock.
+    prismaMock.dayClosure.findMany.mockResolvedValueOnce([]).mockImplementation(async () => {
+      summary(58, 60, { offline: true });
+      return [{ id: 1, onlineLocked: false, offlineLocked: true }];
+    });
+    const result = await finishDay(DATE, "NIGHT", "ONLINE", 7);
+    expect(closePeriod).toHaveBeenCalledTimes(1);
+    expect(saveSnapshot).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ finished: true, reportSaved: true });
+  });
+
+  it("gives up with nothing locked when entries keep changing while it is finishing", async () => {
+    summary(58, 0);
+    buildDailyReport.mockResolvedValue({ date: "2026-10-14" });
+    let saves = 0;
+    prismaMock.dailyOnlineStock.aggregate.mockImplementation(async () => ({ _count: { _all: ++saves } }));
+    await expect(finishDay(DATE, "NIGHT", "ONLINE", 7)).rejects.toMatchObject({ status: 409 });
+    expect(closePeriod).not.toHaveBeenCalled();
+    expect(saveSnapshot).not.toHaveBeenCalled();
   });
 
   it("lists the saved report in Daily Report History, in the same transaction", async () => {

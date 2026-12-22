@@ -11,13 +11,27 @@ export class ApiError extends Error {
   }
 }
 
+export const TOKEN_KEY = "ala-eh-token";
+
 export function getToken(): string | null {
-  return localStorage.getItem("ala-eh-token");
+  return localStorage.getItem(TOKEN_KEY);
 }
 
 export function setToken(token: string | null) {
-  if (token) localStorage.setItem("ala-eh-token", token);
-  else localStorage.removeItem("ala-eh-token");
+  if (token) localStorage.setItem(TOKEN_KEY, token);
+  else localStorage.removeItem(TOKEN_KEY);
+}
+
+/// What a session token says about itself (its user id and expiry). Read only to
+/// decide what to show: the server is what checks it. Null if it is not a JWT.
+export function tokenPayload(token: string | null): { id?: unknown; exp?: unknown } | null {
+  const payload = token?.split(".")[1];
+  if (!payload) return null;
+  try {
+    return JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/"))) as { id?: unknown; exp?: unknown };
+  } catch {
+    return null;
+  }
 }
 
 export function getWsUrl(): string {
@@ -51,7 +65,7 @@ function timeoutFor(path: string, method: string | undefined): number {
 /// attempt fails in a way where the server may still have committed it (a
 /// timeout, a dropped connection, a 5xx), the identical retry reuses the same
 /// key, so the server replays the first result instead of saving twice.
-const IDEMPOTENT_PATH = /^\/(online-stock|offline-stock|manual-counts|products|import-batches|report-history|day-closures|month-closures|pending-releases|role-entries|corrections|extra-labels|order-templates)(\/|$|\?)/;
+const IDEMPOTENT_PATH = /^\/(online-stock|offline-stock|manual-counts|products|count-submissions|import-batches|report-history|day-closures|month-closures|pending-releases|role-entries|corrections|extra-labels|order-templates)(\/|$|\?)/;
 const retryKeys = new Map<string, string>();
 const MAX_RETRY_KEYS = 100;
 
@@ -63,13 +77,26 @@ function newKey(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/// A read is asked once more after a short wait when the failure is the passing kind: the
+/// connection dropped, or the server was restarting (a deploy). Only reads - a save has its own
+/// rules (above) and is repeated by the person. A timeout is not repeated: they have waited enough.
+const READ_RETRY_AFTER_MS = 400;
+function isPassing(err: unknown): boolean {
+  if (err instanceof ApiError) return err.status === 502 || err.status === 503 || err.status === 504;
+  return err instanceof TypeError && err.cause === undefined && navigator.onLine !== false;
+}
+
 /// Every API call goes through here, so the header seal's loading beam (utils/activity.ts)
 /// knows when the system is saving or loading - and when a request is taking long.
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (options.method && options.method !== "GET") noteOwnWrite();
   const end = beginActivity();
   try {
-    return await send<T>(path, options);
+    return await send<T>(path, options).catch(async (err: unknown) => {
+      if (options.method !== "GET" || !isPassing(err)) throw err;
+      await new Promise((resolve) => setTimeout(resolve, READ_RETRY_AFTER_MS));
+      return send<T>(path, options);
+    });
   } finally {
     end();
   }
@@ -86,7 +113,8 @@ async function send<T>(path: string, options: RequestInit): Promise<T> {
   let retrySig: string | null = null;
   if (options.method && options.method !== "GET" && IDEMPOTENT_PATH.test(path) && typeof options.body === "string") {
     retrySig = `${options.method} ${path} ${options.body}`;
-    const key = retryKeys.get(retrySig) ?? newKey();
+    // A caller that must stay retry-safe across a page reload gives its own key.
+    const key = headers["Idempotency-Key"] ?? retryKeys.get(retrySig) ?? newKey();
     retryKeys.delete(retrySig);
     retryKeys.set(retrySig, key); // most recent last
     if (retryKeys.size > MAX_RETRY_KEYS) retryKeys.delete(retryKeys.keys().next().value as string);
@@ -129,8 +157,10 @@ async function send<T>(path: string, options: RequestInit): Promise<T> {
       onUnauthorized?.();
     }
     // A 4xx is a definite "no" - the retry is a fresh attempt. A 5xx may have
-    // committed, so its key is kept for the retry.
-    if (retrySig && response.status < 500) retryKeys.delete(retrySig);
+    // committed, so its key is kept for the retry. So is a 409's: it can mean "the first
+    // attempt is still running", and a new key would then save twice. (For any other 409 the
+    // server has already released the key, so reusing it runs the save normally.)
+    if (retrySig && response.status < 500 && response.status !== 409) retryKeys.delete(retrySig);
     throw new ApiError(response.status, body.error ?? "Request failed");
   }
   if (retrySig) retryKeys.delete(retrySig);
@@ -140,8 +170,12 @@ async function send<T>(path: string, options: RequestInit): Promise<T> {
 
 export const http = {
   get: <T>(path: string) => request<T>(path, { method: "GET" }),
-  post: <T>(path: string, body?: unknown) =>
-    request<T>(path, { method: "POST", body: JSON.stringify(body) }),
+  post: <T>(path: string, body?: unknown, idempotencyKey?: string) =>
+    request<T>(path, {
+      method: "POST",
+      body: JSON.stringify(body),
+      ...(idempotencyKey ? { headers: { "Idempotency-Key": idempotencyKey } } : {}),
+    }),
   put: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: "PUT", body: JSON.stringify(body) }),
   patch: <T>(path: string, body?: unknown) =>

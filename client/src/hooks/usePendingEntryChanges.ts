@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { GridRow } from "../components/StockGrid";
 import { ENTRY_PREFIX, MANUAL_COUNT_PREFIX } from "../utils/unsavedWork";
-import { clearDraftBackups } from "../utils/draftBackup";
+import { clearDraftBackups, discardDraftBackups } from "../utils/draftBackup";
+import { clearProductionDrafts } from "../utils/productionDraft";
 import { clearAllHistory, loadHistory, saveHistory } from "../utils/sessionHistory";
 import { clearSheetViews } from "../utils/sheetView";
 import { EXTRA_COLUMNS_PREFIX } from "./useExtraColumns";
@@ -485,7 +486,10 @@ export function usePendingEntryChanges(
 /// Count's separate pending-value prefix (utils/unsavedWork.ts, which this
 /// must stay in sync with - hence importing its prefixes rather than
 /// re-typing them here).
-export function clearAllPendingEntryState() {
+///
+/// `userId` is for a confirmed log out: only that person's own backups go, since
+/// other people's unsaved work on this computer is not theirs to discard.
+export function clearAllPendingEntryState(userId?: number) {
   try {
     const keys: string[] = [];
     for (let i = 0; i < sessionStorage.length; i++) {
@@ -510,7 +514,10 @@ export function clearAllPendingEntryState() {
   // The localStorage mirror of those edits (utils/draftBackup.ts) has to go
   // too - otherwise the next sign-in would restore what was just discarded
   // (a confirmed log out) or wiped (Data Reset).
-  clearDraftBackups();
+  if (userId === undefined) {
+    clearDraftBackups();
+    clearProductionDrafts();
+  } else discardDraftBackups(userId);
 }
 
 export interface PendingChangeDetail {

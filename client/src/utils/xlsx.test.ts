@@ -58,6 +58,26 @@ const workbook = (sheets: { name: string; xml: string }[]) =>
   });
 
 describe("readXlsx", () => {
+  it("keeps the place of an empty shared string, so later names stay on their own rows", async () => {
+    const row = (r: number, i: number) => `<row r="${r}"><c r="A${r}" t="s"><v>${i}</v></c></row>`;
+    const [sheet] = await readXlsx(
+      zip({
+        "xl/workbook.xml": '<workbook xmlns:r="x"><sheets><sheet name="A" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        "xl/_rels/workbook.xml.rels": '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+        "xl/sharedStrings.xml": "<sst><si><t>First</t></si><si/><si><t/></si><si><r><t/></r><r><t>Fourth</t></r></si><si><t>Fifth</t></si></sst>",
+        "xl/worksheets/sheet1.xml": `<worksheet><sheetData>${row(1, 0)}${row(2, 3)}${row(3, 4)}</sheetData></worksheet>`,
+      }),
+    );
+    expect(sheet.rows.map((r) => r[0])).toEqual(["First", "Fourth", "Fifth"]);
+  });
+
+  it("reads the float noise a formula leaves around zero as 0", async () => {
+    const [sheet] = await readXlsx(
+      workbook([{ name: "A", xml: '<worksheet><sheetData><row r="1"><c r="A1"><v>-1.1368683772161603E-13</v></c><c r="B1"><v>283.0</v></c></row></sheetData></worksheet>' }]),
+    );
+    expect(sheet.rows[0]).toEqual(["0", "283"]);
+  });
+
   it("reads shared strings, numbers, inline strings and the A1 date", async () => {
     const sheet = `<worksheet><sheetData>
       <row r="1"><c r="A1"><v>46303</v></c></row>

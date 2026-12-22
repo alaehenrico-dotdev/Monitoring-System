@@ -12,6 +12,7 @@ const snapshotTx = vi.hoisted(() => ({
   manualCount: { findMany: vi.fn(), update: vi.fn() },
 }));
 vi.mock("../lib/prisma", () => ({
+  serializableTransaction: (cb: (tx: unknown) => unknown) => cb(snapshotTx),
   prisma: { $transaction: (cb: (tx: unknown) => unknown) => cb(snapshotTx), auditSnapshot: snapshotTx.auditSnapshot, manualCount: snapshotTx.manualCount },
 }));
 const recordReportHistoryIn = vi.hoisted(() => vi.fn());

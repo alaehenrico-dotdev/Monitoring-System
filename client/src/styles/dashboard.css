@@ -605,16 +605,6 @@
   position: relative;
   z-index: 1;
 }
-@property --ae-ai-angle {
-  syntax: "<angle>";
-  inherits: true;
-  initial-value: 340deg;
-}
-@keyframes ae-dash-ai-spin {
-  to {
-    --ae-ai-angle: 700deg;
-  }
-}
 .ae-dash-ai-head {
   display: flex;
   align-items: center;

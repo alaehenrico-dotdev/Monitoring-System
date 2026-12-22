@@ -17,6 +17,7 @@ function fakeTx(data: {
   fromOffline?: unknown[]; intoOffline?: unknown[];
   fromCounts?: unknown[]; intoCounts?: unknown[];
   fromExtras?: unknown[]; intoExtras?: unknown[];
+  fromLines?: unknown[]; intoLines?: unknown[];
 }) {
   const pick = (from: unknown[] = [], into: unknown[] = []) =>
     vi.fn(async ({ where }: { where: { productId: number } }) => (where.productId === 1 ? from : into));
@@ -31,6 +32,8 @@ function fakeTx(data: {
     manualCount: { findMany: pick(data.fromCounts, data.intoCounts), updateMany: update() },
     dailyStockExtra: { findMany: pick(data.fromExtras, data.intoExtras), updateMany: update() },
     pendingRelease: { updateMany: update() },
+    roleEntry: { updateMany: update() },
+    manualCountSubmissionLine: { findMany: pick(data.fromLines, data.intoLines), updateMany: update() },
   };
 }
 
@@ -45,11 +48,11 @@ describe("mergeProductInto", () => {
 
     const out = await mergeProductInto(tx as never, 1, 2, 7);
 
-    for (const table of [tx.dailyOnlineStock, tx.dailyOfflineStock, tx.manualCount, tx.dailyStockExtra, tx.pendingRelease]) {
+    for (const table of [tx.dailyOnlineStock, tx.dailyOfflineStock, tx.manualCount, tx.dailyStockExtra, tx.pendingRelease, tx.roleEntry, tx.manualCountSubmissionLine]) {
       expect(table.updateMany).toHaveBeenCalledWith({ where: { productId: 1 }, data: { productId: 2 } });
     }
     expect(tx.product.delete).toHaveBeenCalledWith({ where: { id: 1 } });
-    expect(out.moved).toEqual({ online: 2, offline: 2, extras: 2, counts: 2, pendingReleases: 2 });
+    expect(out.moved).toEqual({ online: 2, offline: 2, extras: 2, counts: 2, pendingReleases: 2, roleEntries: 2, auditorLines: 2 });
     expect(recordChange).toHaveBeenCalledWith(expect.objectContaining({ tableName: "products", recordId: 1, action: "DELETE", changedById: 7 }), tx);
   });
 
@@ -105,6 +108,14 @@ describe("mergeProductInto", () => {
     const tx = fakeTx({ products: [NEW, ORIGINAL], fromCounts: [key], intoCounts: [key] });
 
     await expect(mergeProductInto(tx as never, 1, 2)).rejects.toMatchObject({ status: 409, message: expect.stringContaining("Count (ONLINE 2026-10-12 Night)") });
+  });
+
+  it("treats two lines of one auditor submission for the same location as a clash", async () => {
+    const line = { submissionId: 4, location: "OFFLINE", submission: { entryDate: D("2026-10-12"), shift: "NIGHT" } };
+    const tx = fakeTx({ products: [NEW, ORIGINAL], fromLines: [line], intoLines: [line] });
+
+    await expect(mergeProductInto(tx as never, 1, 2)).rejects.toMatchObject({ status: 409, message: expect.stringContaining("Auditor count (OFFLINE 2026-10-12 Night)") });
+    expect(tx.product.delete).not.toHaveBeenCalled();
   });
 
   it("lists at most a few clashes, with how many more there are", async () => {

@@ -8,7 +8,7 @@ import { recordChange } from "./changeLog.service";
 export interface MergeOutcome {
   from: Product;
   into: Product;
-  moved: { online: number; offline: number; extras: number; counts: number; pendingReleases: number };
+  moved: { online: number; offline: number; extras: number; counts: number; pendingReleases: number; roleEntries: number; auditorLines: number };
   /// Rows of the merged-away product with nothing in them, dropped rather than
   /// treated as a clash with the other product's row for the same period.
   droppedBlank: number;
@@ -29,7 +29,8 @@ const OFFLINE_FIGURES = [
 
 /**
  * Makes `from` and `into` one product: everything recorded against `from` -
- * Online and Offline entries, added-column amounts, manual counts - moves onto
+ * Online and Offline entries, added-column amounts, manual counts, auditor
+ * counts, role-page entries, awaiting-release items - moves onto
  * `into`, which keeps its own name, SKU and id, and `from` is deleted. For when
  * a product was added under another spelling of a name the system already has
  * (a template row that matched nothing), and has been used since.
@@ -94,6 +95,18 @@ export async function mergeProductInto(tx: Db, fromId: number, intoId: number, u
   const takenExtras = new Set(intoExtras.map(extraKey));
   for (const r of fromExtras) if (takenExtras.has(extraKey(r))) clashes.push(`Added column (${extraKey(r)})`);
 
+  const [fromLines, intoLines] = await Promise.all([
+    tx.manualCountSubmissionLine.findMany({
+      where: { productId: fromId },
+      select: { submissionId: true, location: true, submission: { select: { entryDate: true, shift: true } } },
+    }),
+    tx.manualCountSubmissionLine.findMany({ where: { productId: intoId }, select: { submissionId: true, location: true } }),
+  ]);
+  const takenLines = new Set(intoLines.map((r) => `${r.submissionId}:${r.location}`));
+  for (const r of fromLines) {
+    if (takenLines.has(`${r.submissionId}:${r.location}`)) clashes.push(`Auditor count (${r.location} ${period(r.submission.entryDate, r.submission.shift)})`);
+  }
+
   if (clashes.length > 0) {
     const listed = clashes.slice(0, MAX_LISTED).join("; ");
     const more = clashes.length > MAX_LISTED ? ` (and ${clashes.length - MAX_LISTED} more)` : "";
@@ -108,12 +121,14 @@ export async function mergeProductInto(tx: Db, fromId: number, intoId: number, u
   // deleted below, and any row still pointing at it would stop that delete (or,
   // worse, be left describing a product that no longer exists). Awaiting-release
   // items are one of them.
-  const [online, offline, counts, extras, pendingReleases] = await Promise.all([
+  const [online, offline, counts, extras, pendingReleases, roleEntries, auditorLines] = await Promise.all([
     tx.dailyOnlineStock.updateMany({ where: { productId: fromId }, data: { productId: intoId } }),
     tx.dailyOfflineStock.updateMany({ where: { productId: fromId }, data: { productId: intoId } }),
     tx.manualCount.updateMany({ where: { productId: fromId }, data: { productId: intoId } }),
     tx.dailyStockExtra.updateMany({ where: { productId: fromId }, data: { productId: intoId } }),
     tx.pendingRelease.updateMany({ where: { productId: fromId }, data: { productId: intoId } }),
+    tx.roleEntry.updateMany({ where: { productId: fromId }, data: { productId: intoId } }),
+    tx.manualCountSubmissionLine.updateMany({ where: { productId: fromId }, data: { productId: intoId } }),
   ]);
 
   await tx.product.delete({ where: { id: fromId } });
@@ -122,7 +137,7 @@ export async function mergeProductInto(tx: Db, fromId: number, intoId: number, u
   return {
     from,
     into,
-    moved: { online: online.count, offline: offline.count, extras: extras.count, counts: counts.count, pendingReleases: pendingReleases.count },
+    moved: { online: online.count, offline: offline.count, extras: extras.count, counts: counts.count, pendingReleases: pendingReleases.count, roleEntries: roleEntries.count, auditorLines: auditorLines.count },
     droppedBlank: blankOnline.length + blankOffline.length,
   };
 }

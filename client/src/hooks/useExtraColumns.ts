@@ -189,6 +189,12 @@ export function sumExtraColumns(
   }, 0);
 }
 
+function addTo(sets: Map<string, Set<string>>, key: string, value: string): void {
+  const set = sets.get(key);
+  if (set) set.add(value);
+  else sets.set(key, new Set([value]));
+}
+
 function loadExtras(storageKey: string | undefined): ExtraColumnsByKey {
   if (!storageKey) return {};
   try {
@@ -270,15 +276,17 @@ export function useGridExtraColumns({
   // Columns deleted on this device but not saved yet. Without this, the next
   // grid refetch (a realtime event, a reconnect, Save's own pre-check) would
   // read the still-stored amounts back off the rows and put the column the
-  // encoder just removed straight back. Not persisted and not keyed by sheet:
-  // it only has to outlive a refetch, and a different sheet reloads it all.
-  const dismissed = useRef(new Set<string>());
+  // encoder just removed straight back. Not persisted, but kept per sheet: a
+  // deletion on one date must never hide - or, through `removedMainKeys`
+  // below, erase - the same column on another.
+  const dismissedBySheet = useRef(new Map<string, Set<string>>());
 
   // Main columns whose added columns were ALL deleted since the last save.
   // Their amounts are still stored on the server, and a column that is no
   // longer in `extras` would otherwise never be named in a save - so the
   // deleted amounts would come back on the next load.
-  const removedMainKeys = useRef(new Set<string>());
+  const removedMainKeysBySheet = useRef(new Map<string, Set<string>>());
+  const sheet = storageKey ?? "";
 
   // Added columns the server already holds amounts for, folded in alongside
   // whatever this session has added. A union, not a replacement: a column
@@ -296,7 +304,7 @@ export function useGridExtraColumns({
       const next = { ...prev };
       for (const [mainKey, slots] of Object.entries(serverColumns)) {
         const merged = [...new Set([...(prev[mainKey] ?? []), ...slots])]
-          .filter((slot) => !dismissed.current.has(`${mainKey}:${slot}`))
+          .filter((slot) => !dismissedBySheet.current.get(sheet)?.has(`${mainKey}:${slot}`))
           .sort((a, b) => a - b)
           .slice(0, MAX_EXTRAS_PER_COLUMN);
         if (merged.length === (prev[mainKey] ?? []).length) continue;
@@ -335,7 +343,7 @@ export function useGridExtraColumns({
       // number is never silently reused by a different column of amounts.
       let next = current.length ? Math.max(...current) + 1 : 1;
       const added = Array.from({ length: n }, () => next++);
-      removedMainKeys.current.delete(mainKey);
+      removedMainKeysBySheet.current.get(sheet)?.delete(mainKey);
       setExtras((prev) => ({
         ...prev,
         [mainKey]: [...(prev[mainKey] ?? []), ...added],
@@ -359,7 +367,7 @@ export function useGridExtraColumns({
       }
       return n;
     },
-    [extras, rows, readCell, getSavedValue, stageMany],
+    [extras, rows, readCell, getSavedValue, stageMany, sheet],
   );
 
   /**
@@ -373,8 +381,8 @@ export function useGridExtraColumns({
       const dropped = slots.filter((s) => current.includes(s));
       if (dropped.length === 0) return;
       const remaining = current.filter((s) => !dropped.includes(s));
-      for (const slot of dropped) dismissed.current.add(`${mainKey}:${slot}`);
-      if (remaining.length === 0) removedMainKeys.current.add(mainKey);
+      for (const slot of dropped) addTo(dismissedBySheet.current, sheet, `${mainKey}:${slot}`);
+      if (remaining.length === 0) addTo(removedMainKeysBySheet.current, sheet, mainKey);
 
       setExtras((prev) => {
         const left = (prev[mainKey] ?? []).filter((s) => !dropped.includes(s));
@@ -408,7 +416,7 @@ export function useGridExtraColumns({
       }
       if (edits.length) stageMany(edits);
     },
-    [extras, rows, pending, readCell, getSavedValue, stageMany],
+    [extras, rows, pending, readCell, getSavedValue, stageMany, sheet],
   );
 
   /**
@@ -494,31 +502,40 @@ export function useGridExtraColumns({
    * the amounts it still holds for them). The main column's own total is in
    * the ordinary field changes, and the server recomputes it from these
    * amounts regardless, so the two cannot disagree.
+   *
+   * A product with a total but no amount in any added column (the columns came
+   * from another date, or its total was saved elsewhere after they were added)
+   * sends that total as the first one - the same move addColumns makes - or the
+   * server would add up the empty columns and store 0.
    */
   const buildSavePayload = useCallback(
     (productId: number) => {
       const payload: StockExtraPayload[] = [];
       for (const [mainKey, slots] of Object.entries(extras)) {
-        for (const slot of slots) {
-          payload.push({
-            columnKey: mainKey,
-            slotIndex: slot,
-            amount: readCell(productId, extraColumnKey(mainKey, slot)),
-          });
-        }
+        const amounts = slots.map((slot) => readCell(productId, extraColumnKey(mainKey, slot)));
+        if (amounts.length > 0 && !amounts.some((a) => a !== 0)) amounts[0] = readCell(productId, mainKey);
+        slots.forEach((slot, i) => payload.push({ columnKey: mainKey, slotIndex: slot, amount: amounts[i] }));
       }
-      const clearExtraColumns = [...removedMainKeys.current].filter((k) => !extras[k]);
+      const clearExtraColumns = [...(removedMainKeysBySheet.current.get(sheet) ?? [])].filter((k) => !extras[k]);
       return { extras: payload, clearExtraColumns };
     },
-    [extras, readCell],
+    [extras, readCell, sheet],
   );
 
   /// Called once every product has saved: the deletions are now on the server,
   /// so there is nothing left to clear and nothing left to suppress.
   const markSaved = useCallback(() => {
-    removedMainKeys.current.clear();
-    dismissed.current.clear();
-  }, []);
+    removedMainKeysBySheet.current.delete(sheet);
+    dismissedBySheet.current.delete(sheet);
+  }, [sheet]);
+
+  /// Called when the staged edits are discarded: a column deleted but not saved
+  /// is part of what is thrown away, so it comes back from the saved rows.
+  const restoreRemoved = useCallback(() => {
+    removedMainKeysBySheet.current.delete(sheet);
+    dismissedBySheet.current.delete(sheet);
+    setAdopted("");
+  }, [sheet]);
 
   /// The added columns as {key,label}, for the Preview dialog and conflict
   /// detection.
@@ -532,6 +549,7 @@ export function useGridExtraColumns({
     addColumns,
     removeColumns,
     markSaved,
+    restoreRemoved,
     commitExtraCell,
     withExtraTotals,
     buildSavePayload,

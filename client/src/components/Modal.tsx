@@ -1,6 +1,7 @@
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { colors } from "../theme";
+import { useCloseOnEscape } from "../utils/closeOnEscape";
 
 /**
  * A single reusable centered-overlay modal - used by the Preview dialog on
@@ -22,13 +23,7 @@ export function Modal({
   children: ReactNode;
   width?: number;
 }) {
-  useEffect(() => {
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+  useCloseOnEscape(onClose);
 
   return createPortal(
     <div

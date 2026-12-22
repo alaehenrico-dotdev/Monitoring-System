@@ -28,21 +28,22 @@ function load() {
 }
 
 describe("service worker notificationclick", () => {
-  it("opens a page of this app as given", async () => {
+  it("opens a page of this app, behind the # the app reads its page from", async () => {
     const { tap } = load();
-    expect(await tap("/online?date=2026-11-19&shift=NIGHT")).toBe("/online?date=2026-11-19&shift=NIGHT");
-    expect(await tap("https://stocks.example.com/admin-queue#top")).toBe("/admin-queue#top");
+    expect(await tap("/online?date=2026-11-19&shift=NIGHT")).toBe("/#/online?date=2026-11-19&shift=NIGHT");
+    expect(await tap("https://stocks.example.com/admin-queue#top")).toBe("/#/admin-queue");
+    expect(await tap("/#/total-stocks")).toBe("/#/total-stocks");
   });
 
   it("never opens another site or a non-web address: it falls back to the Admin Queue", async () => {
     const { tap } = load();
     for (const bad of ["https://evil.example/phish", "//evil.example/phish", "javascript:alert(1)", "data:text/html,<script>1</script>", "http://stocks.example.com.evil.test/x"]) {
-      expect(await tap(bad), bad).toBe("/admin-queue");
+      expect(await tap(bad), bad).toBe("/#/admin-queue");
     }
   });
 
   it("opens the Admin Queue when the notification carries no link", async () => {
     const { tap } = load();
-    expect(await tap(undefined)).toBe("/admin-queue");
+    expect(await tap(undefined)).toBe("/#/admin-queue");
   });
 });

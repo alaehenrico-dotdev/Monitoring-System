@@ -61,6 +61,9 @@ vi.mock("../lib/prisma", () => ({
   prisma: { $transaction: (cb: (tx: unknown) => unknown) => cb({}) },
   serializableTransaction: (cb: (tx: unknown) => unknown) => cb({}),
 }));
+vi.mock("../repositories/dailyStockExtraRepository", () => ({
+  dailyStockExtraRepository: { findForProduct: vi.fn(async () => []), replaceColumns: vi.fn() },
+}));
 vi.mock("../repositories/productRepository", () => ({
   productRepository: { findActiveById: vi.fn(async (id: number) => ({ id, name: `Product #${id}` })) },
 }));

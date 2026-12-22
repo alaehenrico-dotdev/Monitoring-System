@@ -13,11 +13,13 @@ import { holdLockedTransfers, requestHeldTransfers, type HeldTransfer } from "./
 import { isNoopSave } from "../utils/noopSave";
 import { broadcastRealtimeEvent, SCOPES } from "../lib/realtime";
 import { propagateOpeningStock } from "./manualCounts.service";
+import { dropOutdatedSplits } from "./splitColumns.service";
 import { HttpError } from "../utils/HttpError";
 import {
   columnKeysOf,
   DELIVERY_COLUMN,
   deliveryExtrasFromLegacy,
+  EXTRA_COLUMNS,
   flattenExtras,
   sumExtras,
   unionLayouts,
@@ -34,6 +36,7 @@ import {
   calculateOfflineStock,
   calculateOnlineRemaining,
   calculateOnlineStock,
+  round2,
   toNum,
 } from "../utils/stockMath";
 
@@ -69,20 +72,28 @@ type OfflineFigures = Required<Omit<OfflineEntryInput, "openingStock" | "extras"
 
 const DELIVERY_SLOTS = ["delivery1", "delivery2", "delivery3", "delivery4", "delivery5"] as const;
 
-/// Delivery (Out) is always the sum of the five slots - typed in the grid's
-/// expandable Delivery columns - never entered on its own.
-function resolveDelivery(existing: Record<string, unknown> | null, input: OfflineEntryInput) {
+/// Delivery (Out)'s added columns past the fifth are daily_stock_extra rows, not slots on the
+/// row: what they add up to for one product.
+function deliveryOverflow(stored: { columnKey: string; amount: unknown }[]): number {
+  return round2(stored.reduce((sum, e) => (e.columnKey === DELIVERY_COLUMN ? sum + toNum(e.amount as never) : sum), 0));
+}
+
+/// Delivery (Out) is always the sum of its added columns - the five slots on the row plus
+/// `overflow`, the stored amounts past the fifth - never entered on its own. A flat figure
+/// replaces them all (the save drops the stored ones with it).
+function resolveDelivery(existing: Record<string, unknown> | null, input: OfflineEntryInput, overflow: number) {
   const slots = {} as Record<(typeof DELIVERY_SLOTS)[number], number>;
   if (DELIVERY_SLOTS.some((k) => input[k] !== undefined)) {
     for (const k of DELIVERY_SLOTS) slots[k] = input[k] ?? toNum(existing?.[k] as never);
   } else if (input.deliveryOut !== undefined) {
     for (const k of DELIVERY_SLOTS) slots[k] = k === "delivery1" ? input.deliveryOut : 0;
+    overflow = 0;
   } else {
     for (const k of DELIVERY_SLOTS) slots[k] = toNum(existing?.[k] as never);
     // A row saved before the slots existed has only its flat total.
-    if (DELIVERY_SLOTS.every((k) => slots[k] === 0) && existing) slots.delivery1 = toNum(existing.deliveryOut as never);
+    if (DELIVERY_SLOTS.every((k) => slots[k] === 0) && existing) slots.delivery1 = Math.max(0, round2(toNum(existing.deliveryOut as never) - overflow));
   }
-  const deliveryOut = DELIVERY_SLOTS.reduce((sum, k) => sum + slots[k], 0);
+  const deliveryOut = round2(DELIVERY_SLOTS.reduce((sum, k) => sum + slots[k], 0) + overflow);
   return { ...slots, deliveryOut };
 }
 
@@ -154,11 +165,12 @@ export async function getOfflineGrid(entryDate: Date, shift: Shift, opts: { comb
       // to the total when a day entered by shift is viewed as one sheet.
       const morningRow = morningByProduct.get(product.id);
       const morningSplit = sheetHasDeliveryBreakdown(morningRows as unknown as Record<string, unknown>[]) || morningLayout.some((c) => c.columnKey === DELIVERY_COLUMN);
+      const morningStored = morningExtraRows.filter((e) => e.productId === product.id);
       const morningExtras = [
-        ...(morningRow ? deliveryExtrasFromLegacy({ ...morningRow, ...resolveDelivery(morningRow, {}) }, morningSplit) : []),
-        ...morningExtraRows.filter((e) => e.productId === product.id),
+        ...(morningRow ? deliveryExtrasFromLegacy({ ...morningRow, ...resolveDelivery(morningRow, {}, deliveryOverflow(morningStored)) }, morningSplit) : []),
+        ...morningStored,
       ];
-      const nightExtras = existing ? [...deliveryExtrasFromLegacy({ ...existing, ...resolveDelivery(existing, {}) }, sheetSplit), ...stored] : [];
+      const nightExtras = existing ? [...deliveryExtrasFromLegacy({ ...existing, ...resolveDelivery(existing, {}, deliveryOverflow(stored)) }, sheetSplit), ...stored] : [];
       const combinedExtras = sumExtras(morningExtras, nightExtras);
       const combinedLayout = unionLayouts(morningLayout, layoutRows);
       return {
@@ -173,7 +185,7 @@ export async function getOfflineGrid(entryDate: Date, shift: Shift, opts: { comb
       // and the stored overflow (slots 6+) sits on top.
       // Read the slots as resolved (a row saved before the slots existed holds
       // only its flat total, which resolveDelivery places in slot 1).
-      const delivery = resolveDelivery(existing, {});
+      const delivery = resolveDelivery(existing, {}, deliveryOverflow(stored));
       const extras = [...deliveryExtrasFromLegacy({ ...existing, ...delivery }, sheetSplit), ...stored];
       return { product, entry: { ...existing, ...delivery, ...layoutCellsFor(layoutRows, extras, { ...existing, ...delivery }), ...flattenExtras(extras) }, isSaved: true };
     }
@@ -262,9 +274,10 @@ export async function saveOfflineEntry(
   // first five being the legacy slot columns), and otherwise exactly as it
   // always has - a flat figure, typed or imported, landing in slot 1.
   const deliveryExtras = splitDeliveryExtras(extras);
+  const storedExtraRows = existing ? await dailyStockExtraRepository.findForProduct("OFFLINE", productId, entryDate, shift, db) : [];
   const resolvedDelivery =
     extraTotals[DELIVERY_COLUMN] === undefined
-      ? resolveDelivery(existing, input)
+      ? resolveDelivery(existing, input, deliveryOverflow(storedExtraRows))
       : { ...deliveryExtras.legacy, deliveryOut: extraTotals[DELIVERY_COLUMN] };
   // "Save total only" on Delivery (Out) collapses the legacy slot columns back
   // into slot 1 as well. Without this the next load would read the stale
@@ -283,6 +296,9 @@ export async function saveOfflineEntry(
     backloads: extraTotals.backloads ?? input.backloads ?? toNum(existing?.backloads),
     upsellOut: extraTotals.upsellOut ?? input.upsellOut ?? toNum(existing?.upsellOut),
   };
+  // The one figure stored as a whole number; without this the database's own refusal
+  // reaches the encoder as "That request wasn't valid."
+  if (!Number.isInteger(merged.upsellOut)) throw HttpError.badRequest("Upsell (Out) must be a whole number.");
   // See saveOnlineEntry: an opening set by an import is flagged, so it is not rewritten.
   const openingManual = input.openingStock !== undefined ? true : (existing?.openingManual ?? false);
   const { offlineStock, remainingStock } = calculate(openingStock, merged);
@@ -303,9 +319,14 @@ export async function saveOfflineEntry(
   // Columns whose stored amounts this save replaces - see the matching
   // comment in dailyOnlineStock.service.ts's saveOnlineEntry.
   const touchedColumns = [...new Set([...columnKeysOf(extras), ...(input.clearExtraColumns ?? [])])];
-  const priorExtras = touchedColumns.length
-    ? await dailyStockExtraRepository.findForProduct("OFFLINE", productId, entryDate, shift, db)
-    : [];
+  // A flat Delivery (Out) went into slot 1 above and replaces every amount behind the column.
+  const flatDelivery = input.deliveryOut !== undefined && DELIVERY_SLOTS.every((k) => input[k] === undefined);
+  if (flatDelivery && !touchedColumns.includes(DELIVERY_COLUMN) && deliveryOverflow(storedExtraRows) !== 0) touchedColumns.push(DELIVERY_COLUMN);
+  const plainTotals = Object.fromEntries(
+    EXTRA_COLUMNS.OFFLINE.filter((c) => c !== DELIVERY_COLUMN && !touchedColumns.includes(c)).map((c) => [c, merged[c as keyof OfflineFigures]]),
+  );
+  const outdated = await dropOutdatedSplits("OFFLINE", { productId, entryDate, shift }, plainTotals, storedExtraRows, db);
+  const priorExtras = [...storedExtraRows.filter((e) => touchedColumns.includes(e.columnKey)), ...outdated];
   // Delivery (Out)'s first five amounts are already saved, as the row's own
   // legacy slot columns - only its overflow becomes daily_stock_extra rows.
   const storedExtras = [
@@ -399,6 +420,8 @@ async function mirrorTransferToOnline(
     encodedById: existing?.encodedById ?? userId,
   };
   const saved = await dailyOnlineStockRepository.upsert(existing?.id, data, db);
+  const storedExtraRows = existing ? await dailyStockExtraRepository.findForProduct("ONLINE", productId, entryDate, shift, db) : [];
+  const outdated = await dropOutdatedSplits("ONLINE", { productId, entryDate, shift }, mirrored, storedExtraRows, db);
 
   await recordChange(
     {
@@ -406,7 +429,7 @@ async function mirrorTransferToOnline(
       recordId: saved.id,
       action: existing ? "UPDATE" : "CREATE",
       changedById: userId,
-      oldValue: existing,
+      oldValue: existing && outdated.length ? { ...existing, ...flattenExtras(outdated) } : existing,
       newValue: saved,
     },
     db,

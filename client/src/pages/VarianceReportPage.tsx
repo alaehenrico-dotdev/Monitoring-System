@@ -20,6 +20,7 @@ import { AlertDialog, UnsavedWorkDialog } from "../components/AlertDialog";
 import { findUnsavedWork, type UnsavedWorkItem } from "../utils/unsavedWork";
 import { RowGlowScroll } from "../components/RowGlowScroll";
 import { downloadTablePdf } from "../utils/tablePdf";
+import { getCurrentShiftAndDate } from "../utils/shift";
 import { useTopProgress } from "../hooks/useTopProgress";
 import { useRealtimeVersion } from "../context/RealtimeContext";
 import {
@@ -75,7 +76,7 @@ export function VarianceReportPage() {
   const progress = useTopProgress();
   const [searchParams] = useSearchParams();
   const [date, setDate] = useState(
-    searchParams.get("date") ?? searchParams.get("endDate") ?? daysAgo(0),
+    searchParams.get("date") ?? searchParams.get("endDate") ?? getCurrentShiftAndDate().date,
   );
   const [category, setCategory] = useState(searchParams.get("category") ?? "");
   const [rows, setRows] = useState<VarianceRow[] | null>(null);
@@ -134,11 +135,12 @@ export function VarianceReportPage() {
   }, [rows]);
 
   // `auto` is a realtime refresh of a report already on screen - it must not
-  // add another history entry every time someone else saves.
+  // add another history entry every time someone else saves. Nobody asked for
+  // it, so it also never opens a dialog, shows an error or takes the report
+  // away: if it cannot run, the figures on screen stay until the next one.
   async function runReport(e?: FormEvent, { auto = false } = {}) {
     e?.preventDefault();
-    setError(null);
-    const id = ++requestId.current;
+    if (!auto) setError(null);
     const requestedDate = date;
 
     // Variance is Manual Count - System, and both sides come from saved data -
@@ -148,11 +150,12 @@ export function VarianceReportPage() {
       to: requestedDate,
     });
     if (unsaved.length > 0) {
-      setUnsavedWork(unsaved);
+      if (!auto) setUnsavedWork(unsaved);
       return;
     }
 
-    setRows(null);
+    const id = ++requestId.current;
+    if (!auto) setRows(null);
     try {
       // Daily report: the same day on both ends of the server's range query.
       const data = (await getVarianceReport({
@@ -182,13 +185,13 @@ export function VarianceReportPage() {
           route: `/variance-report?${params}`,
         }).catch(() => {});
       }
-      if (data.length === 0) {
+      if (data.length === 0 && !auto) {
         setEmptyMessage("No variances found for this date.");
         return;
       }
       setRows(data);
     } catch (err) {
-      if (id !== requestId.current) return;
+      if (id !== requestId.current || auto) return;
       setError(err instanceof Error ? err.message : "Failed to load report");
     }
   }

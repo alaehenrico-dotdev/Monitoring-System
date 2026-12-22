@@ -79,8 +79,19 @@ function fromPrisma(err: unknown): HttpError | null {
   return null;
 }
 
+/// A request Express itself could not read: malformed JSON, a body over the limit, a badly encoded
+/// address. These carry a 4xx of their own and are the caller's fault, not a crash. The wording is
+/// ours - the parser's message can quote the body back.
+function fromRequestParsing(err: unknown): HttpError | null {
+  if (!(err instanceof Error)) return null;
+  const { status, expose } = err as Error & { status?: unknown; expose?: unknown };
+  if (typeof status !== "number" || status < 400 || status > 499) return null;
+  if (expose !== true && !(err instanceof URIError)) return null;
+  return new HttpError(status, status === 413 ? "That request is too large." : "That request could not be read.");
+}
+
 export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction) {
-  const mapped = err instanceof HttpError ? err : fromPrisma(err);
+  const mapped = err instanceof HttpError ? err : (fromPrisma(err) ?? fromRequestParsing(err));
 
   if (mapped) {
     // Expected failures (validation, auth, 404, lost race) are not incidents.

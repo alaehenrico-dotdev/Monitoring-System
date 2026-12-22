@@ -615,9 +615,15 @@ async function uploadDailyReport(token: string, root: string, date: Date, userId
       for (const extra of existing.filter((f) => f !== identical)) await trashFile(token, extra.id);
       return "unchanged";
     }
-    for (const old of existing) await trashFile(token, old.id);
+    // Uploaded before the old one goes, so a failed upload never leaves the day without a report.
     const id = await uploadFile(token, { name: built.fileName, parentId: folder, mimeType: "application/pdf", size: built.data.length, body: built.data });
     await logUpload({ kind: "report", fileName: built.fileName, driveFileId: id, sizeBytes: built.data.length, status: "OK", createdById: userId });
+    try {
+      for (const old of existing) await trashFile(token, old.id);
+    } catch (err) {
+      // The new report is safe; the next save of this day tidies the extra copy.
+      console.error(JSON.stringify({ level: "warn", event: "drive-report-tidy-failed", message: messageOf(err) }));
+    }
   } catch (err) {
     await logUpload({ kind: "report", fileName: built.fileName, sizeBytes: built.data.length, status: "FAILED", error: messageOf(err), createdById: userId });
     throw err;
@@ -793,9 +799,12 @@ export async function syncFolderNamesIfDue(now = new Date()): Promise<boolean> {
 }
 
 export function startDriveScheduler(): () => void {
+  // Both read the database before they get to their own error handling. Unhandled, a moment
+  // without the database (a restart, a restore replacing the tables) would stop the whole API.
+  const tickFailed = (err: unknown) => console.error(JSON.stringify({ level: "error", event: "drive-tick-failed", message: messageOf(err) }));
   const run = () => {
-    void syncFolderNamesIfDue();
-    void runScheduledBackupIfDue();
+    syncFolderNamesIfDue().catch(tickFailed);
+    runScheduledBackupIfDue().catch(tickFailed);
   };
   const first = setTimeout(run, 2 * 60 * 1000);
   const tick = setInterval(run, TICK_MS);

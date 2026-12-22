@@ -10,11 +10,11 @@ vi.mock("../repositories/changeLogRepository", () => ({
 vi.mock("./manualCounts.service", () => ({ deleteManualCount: vi.fn(), saveManualCount: vi.fn() }));
 
 // revertImportBatch wraps its whole loop (every row's revert, plus deleting
-// the batch row itself) in one prisma.$transaction - a bare passthrough fake
+// the batch row itself) in one transaction - a bare passthrough fake
 // is enough since every repository/service call inside is already mocked
 // out regardless of which `db`/`tx` it's given.
 vi.mock("../lib/prisma", () => ({
-  prisma: { $transaction: (cb: (tx: unknown) => unknown) => cb({}) },
+  serializableTransaction: (cb: (tx: unknown) => unknown) => cb({}),
 }));
 
 import { importBatchRepository } from "../repositories/importBatchRepository";

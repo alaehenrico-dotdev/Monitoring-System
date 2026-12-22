@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { Shift } from "@prisma/client";
-import { prisma, type Db } from "../lib/prisma";
+import { prisma, serializableTransaction, type Db } from "../lib/prisma";
 import { HttpError } from "../utils/HttpError";
 import { toDateOnlyString } from "../utils/date";
 import { recordChange } from "./changeLog.service";
@@ -288,6 +288,25 @@ export async function closeReadiness(entryDate: Date, shift: Shift) {
   return { ready: problems.length === 0, problems };
 }
 
+/// A fingerprint of everything finishing a day (or a range of days) depends on: the saved
+/// entries of both pages and which pages are locked. Finishing reads a lot before it locks (the
+/// checks, and a whole Daily Report); taking this before those reads and again inside the
+/// locking transaction shows whether anything changed in between - the other page being
+/// finished, or one more save that the frozen report would miss.
+export async function finishState(range: { gte: Date; lte: Date }, db: Db = prisma): Promise<string> {
+  const args = { where: { entryDate: range }, _max: { updatedAt: true }, _count: { _all: true } } as const;
+  const [online, offline, closures] = await Promise.all([
+    db.dailyOnlineStock.aggregate(args),
+    db.dailyOfflineStock.aggregate(args),
+    db.dayClosure.findMany({
+      where: { entryDate: range },
+      select: { id: true, onlineLocked: true, offlineLocked: true },
+      orderBy: { id: "asc" },
+    }),
+  ]);
+  return JSON.stringify([online, offline, closures]);
+}
+
 /// Writes the closure row (and its change-log entry) inside the caller's
 /// transaction. `entriesOnly` is the encoder's "Finish day" lock; a full close
 /// (admin) both locks everything and upgrades an existing entries-only lock.
@@ -334,14 +353,14 @@ export async function closeDay(entryDate: Date, shift: Shift, userId?: number) {
   if (!readiness.ready) {
     throw HttpError.badRequest(`This day can't be closed yet: ${readiness.problems.join(" ")}`, readiness);
   }
-  const result = await prisma.$transaction((tx) => closePeriod(entryDate, shift, { entriesOnly: false, userId }, tx));
+  const result = await serializableTransaction((tx) => closePeriod(entryDate, shift, { entriesOnly: false, userId }, tx));
   broadcastRealtimeEvent();
   return result;
 }
 
 /// Unlocks one entry page, or (no `location`) the whole period.
 export async function unlockDay(entryDate: Date, shift: Shift, reason: string, userId?: number, location?: EntryLocation) {
-  const result = await prisma.$transaction(async (tx) => {
+  const result = await serializableTransaction(async (tx) => {
     const existing = await tx.dayClosure.findUnique({ where: { entryDate_shift: { entryDate, shift } } });
     const anyLocked = location ? isSideLocked(existing, location) : !!existing && (existing.onlineLocked || existing.offlineLocked);
     if (!existing || !anyLocked) throw HttpError.conflict("That day is not closed.");

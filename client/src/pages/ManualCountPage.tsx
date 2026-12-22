@@ -418,6 +418,9 @@ export function ManualCountPage() {
   useResetOnKeyChange(`${date}:${shift}`, () => {
     setGridRows(null);
     setSubmissions([]);
+    // "Saved" / "Save failed" was about the sheet being left.
+    setSavedAt(undefined);
+    setSaveFailed(false);
     // Not cleared: whichever date/shift is being left keeps what it had
     // staged (still there if switched back to) and the one being loaded
     // picks up whatever it already had staged.
@@ -484,12 +487,16 @@ export function ManualCountPage() {
     }
   }, [drafts, date, shift]);
 
+  // Looked up for every staged count on every keystroke, hence a Map.
+  const savedCountById = useMemo(() => {
+    const byId = (rows: ManualCountGridRow[] = []) => new Map(rows.map((r) => [r.product.id, r.entry.manualCount]));
+    return { ONLINE: byId(gridRows?.ONLINE), OFFLINE: byId(gridRows?.OFFLINE) };
+  }, [gridRows]);
   /// This product's last-SAVED count at one location, or null when nothing
   /// has been counted there yet. Read off `gridRows` (the server's rows), not
   /// the drafts overlaid on top of them.
   function savedCountOf(loc: CountLocation, productId: number): number | null {
-    const raw = gridRows?.[loc].find((r) => r.product.id === productId)?.entry
-      .manualCount;
+    const raw = savedCountById[loc].get(productId);
     return raw === null || raw === undefined ? null : Number(raw);
   }
 
@@ -658,12 +665,17 @@ export function ManualCountPage() {
         variant: "success",
       });
       // The server broadcasts the change; re-read now so the badge and button
-      // do not wait for it.
-      const [ONLINE, OFFLINE] = await Promise.all([
-        getManualCountGrid(date, shift, "ONLINE"),
-        getManualCountGrid(date, shift, "OFFLINE"),
-      ]);
-      setGridRows({ ONLINE: blankPublished(ONLINE), OFFLINE: blankPublished(OFFLINE) });
+      // do not wait for it. A failure here is not a failed publish: the broadcast
+      // reads the sheet again.
+      try {
+        const [ONLINE, OFFLINE] = await Promise.all([
+          getManualCountGrid(date, shift, "ONLINE"),
+          getManualCountGrid(date, shift, "OFFLINE"),
+        ]);
+        setGridRows({ ONLINE: blankPublished(ONLINE), OFFLINE: blankPublished(OFFLINE) });
+      } catch {
+        // See above.
+      }
     } catch (e) {
       setShowPublishConfirm(false);
       setError(e instanceof Error ? e.message : "Could not publish");
@@ -790,32 +802,33 @@ export function ManualCountPage() {
     setDraft(csvLocation, productId, String(values.manualCount), batchId);
   }
 
-  // One merged row per product, holding both locations' entries.
-  const auditRows: AuditRow[] | null = gridRows
-    ? gridRows.ONLINE.map((on) => {
-        const off = gridRows.OFFLINE.find(
-          (r) => r.product.id === on.product.id,
-        );
-        return {
-          product: on.product,
-          entries: {
-            ONLINE: on.entry,
-            OFFLINE: off?.entry ?? {
-              ...on.entry,
-              location: "OFFLINE" as const,
-              systemRemainingStock: 0,
-              manualCount: null,
-              variance: null,
-            },
+  // One merged row per product, holding both locations' entries. Only the server's
+  // rows go into it, so it is not rebuilt for every digit typed.
+  const auditRows: AuditRow[] | null = useMemo(() => {
+    if (!gridRows) return null;
+    const offlineById = new Map(gridRows.OFFLINE.map((r) => [r.product.id, r]));
+    return gridRows.ONLINE.map((on) => {
+      const off = offlineById.get(on.product.id);
+      return {
+        product: on.product,
+        entries: {
+          ONLINE: on.entry,
+          OFFLINE: off?.entry ?? {
+            ...on.entry,
+            location: "OFFLINE" as const,
+            systemRemainingStock: 0,
+            manualCount: null,
+            variance: null,
           },
-          saved: { ONLINE: on.isSaved, OFFLINE: off?.isSaved ?? false },
-          breaks: {
-            ONLINE: on.openingBreak ?? null,
-            OFFLINE: off?.openingBreak ?? null,
-          },
-        };
-      })
-    : null;
+        },
+        saved: { ONLINE: on.isSaved, OFFLINE: off?.isSaved ?? false },
+        breaks: {
+          ONLINE: on.openingBreak ?? null,
+          OFFLINE: off?.openingBreak ?? null,
+        },
+      };
+    });
+  }, [gridRows]);
   /// Every product with a row in the Audit table (before search or filters): an auditor's line for
   /// anything else is not offered for staging. Undefined while the table is still loading.
   const tableProductIds = auditRows
@@ -844,11 +857,12 @@ export function ManualCountPage() {
   // same formula as the server) so subtotals/grand total update before
   // anything is saved. With both locations shown, variance adds up each
   // location that HAS a count (an uncounted location contributes nothing
-  // rather than showing its whole stock as missing). Blank drafts count as 0.
+  // rather than showing its whole stock as missing). A cleared cell is an
+  // uncounted one, as Save will make it.
   function liveFigures(r: AuditRow): Figures {
     const count = (loc: CountLocation): number | null => {
       const draft = drafts[loc][r.product.id];
-      if (draft !== undefined && draft !== "") return Number(draft) || 0;
+      if (draft !== undefined) return draft === "" ? null : Number(draft) || 0;
       const saved = r.entries[loc].manualCount;
       return saved === null || saved === undefined ? null : toNum(saved);
     };
@@ -911,14 +925,16 @@ export function ManualCountPage() {
   // Clearing a count is a change like any other and has to appear here -
   // this used to filter empty drafts out, so a cleared cell showed up in the
   // Save count but not in the dialog meant to list exactly what Save writes.
-  const pendingChanges = COUNT_LOCATIONS.flatMap((loc) =>
+  // Only worked out while that dialog is open.
+  const pendingRowById = new Map(showConfirm ? (auditRows ?? []).map((r) => [r.product.id, r]) : []);
+  const pendingChanges = !showConfirm ? [] : COUNT_LOCATIONS.flatMap((loc) =>
     Object.entries(drafts[loc])
       .filter(([productIdStr, draft]) =>
         isRealChange(loc, Number(productIdStr), draft),
       )
       .map(([productIdStr, draft]) => {
         const productId = Number(productIdStr);
-        const row = auditRows?.find((r) => r.product.id === productId);
+        const row = pendingRowById.get(productId);
         // Same decision the save loop makes, from the same module - the two
         // cannot disagree about whether a row is a clear or a set.
         const cleared =
@@ -1647,7 +1663,7 @@ export function ManualCountPage() {
               inner wrapper, not the page - at high zoom the table scrolls
               sideways in place instead of pushing the whole page (heading,
               date/location fields) off to the right. */}
-          {selection.selected.length > 0 && (
+          {selection.showBar && (
             <GridSelectionBar
               count={selection.selected.length}
               fillTargets={countColumns.map((l) => ({ key: l, label: l === "ONLINE" ? "Online Count" : "Offline Count" }))}
@@ -1808,7 +1824,7 @@ export function ManualCountPage() {
                             <td
                               className="ae-cell-sku ae-row-pick"
                               onMouseDown={(e) => selection.press(e, r.product.id)}
-                              onMouseEnter={() => selection.enter(r.product.id)}
+                              onMouseEnter={(e) => selection.enter(e, r.product.id)}
                             >
                               {r.product.sku ?? "—"}
                               {visibleLocations.some((l) => r.breaks[l]) && (
@@ -1835,7 +1851,7 @@ export function ManualCountPage() {
                             <td
                               className="ae-cell-name ae-row-pick"
                               onMouseDown={(e) => selection.press(e, r.product.id)}
-                              onMouseEnter={() => selection.enter(r.product.id)}
+                              onMouseEnter={(e) => selection.enter(e, r.product.id)}
                               title="Click to select the row - Shift+click for a range, Ctrl+click to add"
                             >
                               {r.product.name}

@@ -8,6 +8,9 @@ import { asyncHandler } from "../utils/asyncHandler";
 
 const KEY_PATTERN = /^[A-Za-z0-9_-]{8,100}$/;
 const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
+/// How long an unfinished key blocks its own retry. Well past the longest save (a serializable
+/// transaction may run 60 s and be retried twice), so by then the process that held it is gone.
+const ABANDONED_AFTER_MS = 10 * 60 * 1000;
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 function requestHash(req: Request): string {
@@ -42,6 +45,10 @@ export async function purgeExpiredIdempotencyKeys(now = Date.now()): Promise<num
 /// Only successful (< 400) results are remembered: a failure is worth running
 /// again, since whatever caused it (a closed day, a validation message) may
 /// have changed.
+///
+/// The key is settled when the handler ANSWERS, not when the response reaches the client. A
+/// browser that gives up waiting does not stop the save: releasing the key at that moment let
+/// the retry run beside the original, which is the double save this exists to prevent.
 export const idempotency = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
   const key = req.header("idempotency-key");
   if (!key || !MUTATING.has(req.method)) return next();
@@ -62,13 +69,22 @@ export const idempotency = asyncHandler(async (req: Request, res: Response, next
       throw new HttpError(422, "That Idempotency-Key was already used for a different request.");
     }
     if (prior.statusCode === null) {
-      throw HttpError.conflict("The original request is still being processed - try again in a moment.");
+      // Left behind by a process that died mid-save: take it over. Matching on createdAt lets
+      // only one of several retries win.
+      const takenOver =
+        Date.now() - prior.createdAt.getTime() > ABANDONED_AFTER_MS &&
+        (await prisma.idempotencyKey.updateMany({
+          where: { userId, key, statusCode: null, createdAt: prior.createdAt },
+          data: { createdAt: new Date() },
+        })).count === 1;
+      if (!takenOver) throw HttpError.conflict("The original request is still being processed - try again in a moment.");
+    } else {
+      res.setHeader("Idempotent-Replay", "true");
+      res.status(prior.statusCode);
+      if (prior.responseBody === null) res.end();
+      else res.json(prior.responseBody);
+      return;
     }
-    res.setHeader("Idempotent-Replay", "true");
-    res.status(prior.statusCode);
-    if (prior.responseBody === null) res.end();
-    else res.json(prior.responseBody);
-    return;
   }
 
   let body: unknown = null;
@@ -77,7 +93,7 @@ export const idempotency = asyncHandler(async (req: Request, res: Response, next
     body = b;
     return json(b);
   };
-  res.on("finish", () => {
+  const settle = () => {
     const where = { userId_key: { userId, key } };
     const done =
       res.statusCode < 400
@@ -87,12 +103,17 @@ export const idempotency = asyncHandler(async (req: Request, res: Response, next
           })
         : prisma.idempotencyKey.delete({ where });
     done.catch((err) => console.error("Could not settle idempotency key:", err));
-  });
-  // A dropped connection never reaches "finish"; free the key so a retry runs.
-  res.on("close", () => {
-    if (!res.writableFinished) {
-      prisma.idempotencyKey.delete({ where: { userId_key: { userId, key } } }).catch(() => {});
+  };
+  // Every answer, errors included, goes through end() - also when the client has already hung
+  // up, which is when "finish" would never fire.
+  const end = res.end;
+  let settled = false;
+  res.end = function (this: Response, ...args: unknown[]) {
+    if (!settled) {
+      settled = true;
+      settle();
     }
-  });
+    return (end as (...a: unknown[]) => Response).apply(res, args);
+  } as typeof res.end;
   next();
 });

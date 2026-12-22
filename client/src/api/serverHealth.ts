@@ -18,7 +18,9 @@ export interface ServerHealthSnapshot {
   /// null until the first check has answered - "not known yet", which the
   /// two hooks deliberately read differently (see their own comments).
   reachable: boolean | null;
-  /// Monotonic count of "not reachable" -> "reachable" transitions. Each
+  /// Monotonic count of "not reachable" -> "reachable" transitions. The first
+  /// answer is not one: a page that has just loaded its data must not load it
+  /// all again because the server turned out to be there. Each
   /// hook reports this relative to its own mount, so a consumer sees 0 until
   /// a reconnect actually happens while it is mounted.
   reconnects: number;
@@ -47,9 +49,8 @@ async function checkServerReachable(): Promise<boolean> {
 }
 
 function publish(reachable: boolean) {
-  const wasReachable = snapshot.reachable === true;
-  const reconnects = snapshot.reconnects + (reachable && !wasReachable ? 1 : 0);
-  if (snapshot.reachable === reachable && reconnects === snapshot.reconnects) return;
+  if (snapshot.reachable === reachable) return;
+  const reconnects = snapshot.reconnects + (reachable && snapshot.reachable === false ? 1 : 0);
   snapshot = { reachable, reconnects };
   for (const listener of listeners) listener();
 }

@@ -2,7 +2,7 @@ import { http } from "./http";
 import type { QueueItem } from "./ops";
 
 export interface AlertItem extends Omit<QueueItem, "kind"> {
-  kind: QueueItem["kind"] | "drift";
+  kind: QueueItem["kind"] | "drift" | "server";
 }
 
 export interface Alerts {

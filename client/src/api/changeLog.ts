@@ -59,8 +59,8 @@ export function listChangeLogPage(
 
 /// The first page's rows only - for callers that just want the latest few
 /// (the Dashboard's recent-activity feed).
-export function listChangeLog(filters: ChangeLogFilters = {}) {
-  return listChangeLogPage(filters).then((page) => page.items);
+export function listChangeLog(filters: ChangeLogFilters = {}, limit?: number) {
+  return listChangeLogPage(filters, { limit }).then((page) => page.items);
 }
 
 /// The filtered list as a CSV Blob. Goes around `http` because that helper

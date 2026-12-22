@@ -30,7 +30,12 @@ function renderGrid(extra: Record<string, unknown> = {}) {
 afterEach(cleanup);
 
 const nameCell = (n: number) => screen.getByText(`Product ${n}`);
-const press = (n: number, mods: Record<string, boolean> = {}) => fireEvent.mouseDown(nameCell(n), { button: 0, ...mods });
+const hold = (n: number, mods: Record<string, unknown> = {}) => fireEvent.mouseDown(nameCell(n), { button: 0, ...mods });
+const over = (n: number, buttons = 1) => fireEvent.mouseEnter(nameCell(n), { buttons });
+const press = (n: number, mods: Record<string, boolean> = {}) => {
+  hold(n, mods);
+  fireEvent.mouseUp(window);
+};
 const rowOf = (n: number) => nameCell(n).closest("tr")!;
 const selectedNames = () =>
   [...document.querySelectorAll("tr.ae-row-selected .ae-cell-name")].map((td) => td.textContent);
@@ -81,12 +86,46 @@ describe("StockGrid row selection", () => {
 
   it("dragging over rows selects them", () => {
     renderGrid();
-    press(2);
-    fireEvent.mouseEnter(nameCell(4));
+    hold(2);
+    over(4);
     expect(selectedNames()).toEqual(["Product 2", "Product 3", "Product 4"]);
     fireEvent.mouseUp(window);
-    fireEvent.mouseEnter(nameCell(5));
+    over(5);
     expect(selectedNames()).toEqual(["Product 2", "Product 3", "Product 4"]);
+  });
+
+  // The bar pushes the table down. Drawn while the button was still held, it put another row
+  // under a pointer that had not moved, and one click selected three rows.
+  it("only shows or removes the bar once the button is let go, so a click never moves the table", () => {
+    renderGrid();
+    hold(3);
+    expect(selectedNames()).toEqual(["Product 3"]);
+    expect(bar()).toBeNull();
+    fireEvent.mouseUp(window);
+    expect(bar()).not.toBeNull();
+
+    hold(3, { ctrlKey: true });
+    expect(selectedNames()).toEqual([]);
+    expect(bar()).not.toBeNull();
+    fireEvent.mouseUp(window);
+    expect(bar()).toBeNull();
+  });
+
+  it("a double-click selects the one row, whatever row the second press lands on", () => {
+    renderGrid();
+    press(3);
+    hold(1, { detail: 2 });
+    fireEvent.mouseUp(window);
+    expect(selectedNames()).toEqual(["Product 3"]);
+  });
+
+  it("stops selecting when the button was let go outside the window", () => {
+    renderGrid();
+    hold(2);
+    over(4, 0);
+    over(5);
+    expect(selectedNames()).toEqual(["Product 2"]);
+    expect(bar()).not.toBeNull();
   });
 
   it("shows the selected rows' totals per column", () => {

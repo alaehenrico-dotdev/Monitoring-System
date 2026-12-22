@@ -39,9 +39,9 @@ export const listMyRoleEntries = (date: string, shift: Shift) =>
   http.get<RoleEntry[]>(`/role-entries/mine?date=${date}&shift=${shift}`);
 
 /// `batchId` identifies one batch, so two real batches of the same product and amount are two
-/// requests, while a retry of one batch (after a timeout) is the same request. The client keys its
-/// Idempotency-Key on the request body (api/http.ts), so without it the second batch would be taken
-/// for a retry and replayed instead of saved. The server ignores the field itself.
+/// requests, while a retry of one batch (after a timeout) is the same request. It is also the
+/// Idempotency-Key, together with the amount (a corrected amount is a different request), so the
+/// retry is recognised even after the page was reloaded. The server ignores the field itself.
 export const addRoleEntry = (data: {
   location: RoleEntryLocation;
   productId: number;
@@ -49,4 +49,4 @@ export const addRoleEntry = (data: {
   date: string;
   shift: Shift;
   batchId: string;
-}) => http.post<RoleEntry>("/role-entries", data);
+}) => http.post<RoleEntry>("/role-entries", data, `${data.batchId}-${String(data.quantity).replace(".", "_")}`);

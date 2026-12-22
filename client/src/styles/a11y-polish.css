@@ -100,3 +100,34 @@
   outline: 2px solid var(--ae-focus-ring, #8a6800);
   outline-offset: 2px;
 }
+
+/* Headings wrap into even lines instead of leaving a single orphaned word on the last one. */
+:root :is(h1, h2, h3, .ae-page-header h2) {
+  text-wrap: balance;
+}
+
+/* Figures in tables keep a fixed digit width, so columns of numbers line up and do not
+   shimmer when a value changes. Text is unaffected. */
+:root :is(table td, table th) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* People who ask for less motion get no colour/size transitions anywhere. Keyframe loops
+   (the loading ring) are left alone, because they are the only sign that work is running. */
+@media (prefers-reduced-motion: reduce) {
+  :root *,
+  :root *::before,
+  :root *::after {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Touch screens: buttons and toolbar controls get a 40px minimum hit area (the visual
+   weight is unchanged, only the target grows). Mouse layouts are not affected. */
+@media (pointer: coarse) {
+  :root :is(.ae-btn, .ae-pager-btn, .ae-segment-btn) {
+    min-height: 40px;
+  }
+}

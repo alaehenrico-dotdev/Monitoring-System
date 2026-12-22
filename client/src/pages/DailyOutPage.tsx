@@ -118,9 +118,15 @@ export function DailyOutPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows]);
 
-  function changeWindow(apply: () => void) {
+  // Back to the skeleton only for a real change: the effect above does not fetch
+  // again for the same window, so clearing the rows then would leave it there.
+  function changeWindow(next: { to?: string; days?: number }) {
+    const nextTo = next.to ?? to;
+    const nextDays = next.days ?? days;
+    if (nextTo === to && nextDays === days) return;
     setRows(null);
-    apply();
+    setTo(nextTo);
+    setDays(nextDays);
   }
 
   return (
@@ -157,13 +163,13 @@ export function DailyOutPage() {
                   className="ae-fit"
                   aria-label="Days shown"
                   value={String(days)}
-                  onChange={(v) => changeWindow(() => setDays(Number(v)))}
+                  onChange={(v) => changeWindow({ days: Number(v) })}
                   options={DAY_OPTIONS.map((n) => ({ value: String(n), label: `Last ${n} days` }))}
                 />
               </FilterSlot>
               <DateStepper
                 value={to}
-                onChange={(d) => changeWindow(() => setTo(d))}
+                onChange={(d) => changeWindow({ to: d })}
                 todayValue={today}
               />
             </>

@@ -48,9 +48,16 @@ export function HeaderExtras() {
         title={ai ? "Search, or ask AI a question (Ctrl+K)" : "Jump to a page or product (Ctrl+K)"}
       >
         {ai && !phone && (
-          <span className="ae-hsb-glow" aria-hidden="true">
-            <span />
-          </span>
+          <>
+            <span className="ae-hsb-glow" aria-hidden="true">
+              <span>
+                <i />
+              </span>
+            </span>
+            <span className="ae-hsb-ring" aria-hidden="true">
+              <i />
+            </span>
+          </>
         )}
         {ai ? <AiSearchIcon /> : <SearchIcon />}
         {ai && !phone && <span className="ae-hsb-label">Search</span>}

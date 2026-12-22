@@ -1,4 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const sleep = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("../utils/resilience", async (original) => ({ ...(await original<object>()), sleep }));
+
 import {
   buildAuthUrl,
   createFolder,
@@ -10,8 +14,10 @@ import {
   listFolder,
   renameFolder,
   refreshAccessToken,
+  resetDriveBreaker,
   trashFile,
   uploadFile,
+  uploadTimeoutMs,
 } from "./googleDrive";
 
 const client = { clientId: "cid.apps.googleusercontent.com", clientSecret: "shh", redirectUri: "http://localhost:8080/api/drive/oauth/callback" };
@@ -22,6 +28,8 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
 let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   fetchMock = vi.fn();
+  sleep.mockClear();
+  resetDriveBreaker();
   vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -113,6 +121,58 @@ describe("folders and uploads", () => {
   });
 });
 
+describe("when Google is unwell", () => {
+  const down = () => fetchMock.mockImplementation(async () => json({ error: { message: "backend error" } }, 503));
+
+  it("tries a read again after a passing failure", async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError("fetch failed")).mockResolvedValueOnce(json({}, 503)).mockResolvedValueOnce(json({ files: [] }));
+    expect(await listFolder("at", "f")).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(sleep).toHaveBeenCalledTimes(2);
+  });
+
+  it("never repeats what would leave a duplicate or cannot be sent twice", async () => {
+    down();
+    await expect(createFolder("at", "X")).rejects.toThrow(/503/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 200, headers: { location: "https://upload.example/s" } })).mockResolvedValueOnce(json({}, 503));
+    await expect(uploadFile("at", { name: "x", parentId: "f", mimeType: "text/csv", size: 1, body: Buffer.from("x") })).rejects.toThrow(/503/);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not repeat a refusal", async () => {
+    fetchMock.mockResolvedValue(json({ error: { message: "no" } }, 403));
+    await expect(listFolder("at", "f")).rejects.toThrow(/403/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives every call a time limit, a longer one for a big file", async () => {
+    fetchMock.mockResolvedValue(json({ files: [] }));
+    await listFolder("at", "f");
+    expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+    expect(uploadTimeoutMs(300_000_000)).toBeGreaterThan(90 * 60_000);
+  });
+
+  it("says plainly that Google took too long or could not be reached", async () => {
+    fetchMock.mockRejectedValue(new DOMException("timed out", "TimeoutError"));
+    await expect(listFolder("at", "f")).rejects.toThrow("Google Drive took too long to answer.");
+    fetchMock.mockRejectedValue(new TypeError("fetch failed"));
+    await expect(listFolder("at", "f")).rejects.toThrow("Google Drive could not be reached.");
+  });
+
+  it("stops asking for a while after five failed calls in a row", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    down();
+    for (let i = 0; i < 5; i++) await expect(createFolder("at", "X")).rejects.toThrow(/503/);
+    await expect(createFolder("at", "X")).rejects.toThrow(/not responding right now/);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(log).toHaveBeenCalledTimes(1);
+    log.mockRestore();
+  });
+});
+
 describe("listFolder and trashFile", () => {
   it("lists a folder across pages, newest first, never including the trash", async () => {
     fetchMock
@@ -168,7 +228,7 @@ describe("folder lookup and rename", () => {
     expect(await getFolder("tok", "f")).toEqual({ id: "f", name: "X", trashed: false });
     fetchMock.mockResolvedValueOnce(json({ error: { message: "File not found" } }, 404));
     expect(await getFolder("tok", "gone")).toBeNull();
-    fetchMock.mockResolvedValueOnce(json({ error: { message: "boom" } }, 500));
+    fetchMock.mockImplementation(async () => json({ error: { message: "boom" } }, 500));
     await expect(getFolder("tok", "f")).rejects.toBeInstanceOf(DriveApiError);
   });
 

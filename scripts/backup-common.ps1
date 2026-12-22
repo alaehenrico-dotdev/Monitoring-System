@@ -108,6 +108,9 @@ function Test-DumpFile {
         $gz = New-Object System.IO.Compression.GZipStream($fs, [System.IO.Compression.CompressionMode]::Decompress)
         $reader = New-Object System.IO.StreamReader($gz, [System.Text.Encoding]::UTF8)
         $first = $reader.ReadLine()
+        # MariaDB's mysqldump puts a "sandbox mode" comment on line 1, ahead of the header: that one
+        # line is skipped (as server/src/utils/dumpHeader.ts does), nothing else may come first.
+        if ($first -match '^/\*M!\d+\\?- enable the sandbox mode \*/\s*$') { $first = $reader.ReadLine() }
         if ($first -notmatch '^-- (MySQL|MariaDB) dump') { return $false }
         $tail = ""
         while ($null -ne ($line = $reader.ReadLine())) {

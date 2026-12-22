@@ -132,8 +132,6 @@ export function DailyReportPage() {
   const progress = useTopProgress();
   const [searchParams] = useSearchParams();
   const [date, setDate] = useState(searchParams.get("date") ?? today());
-  // A date typed into the phone's search ("nov 9") opens that day's report.
-  useSearchHandoff("report-date", setDate);
   const [report, setReport] = useState<DailyReport | null>(null);
   // The shown date's Daily Out figures (stock that left the company). Fetched
   // beside the report; a failure leaves it null and the section says so rather
@@ -187,6 +185,11 @@ export function DailyReportPage() {
   // Only the newest request may update the page - a slow earlier response
   // (older date, or a realtime refresh) must never overwrite a newer report.
   const requestId = useRef(0);
+  // True from a confirmed Generate until its Drive save and PDF have been
+  // started. A realtime refresh in that time waits: superseding the Generate
+  // would drop both without a word.
+  const confirmedRunning = useRef(false);
+  const refreshWaiting = useRef(false);
   // Alert dialogs shown instead of generating: unsaved entry/count edits for
   // this date, or a date with nothing saved to report on.
   const [unsavedWork, setUnsavedWork] = useState<UnsavedWorkItem[] | null>(
@@ -198,6 +201,8 @@ export function DailyReportPage() {
     // Invalidate in-flight loads and remove the old snapshot immediately so
     // the heading and any exports can never refer to a different date.
     requestId.current++;
+    confirmedRunning.current = false;
+    refreshWaiting.current = false;
     setGenerating(false);
     setReport(null);
     setDailyOut(null);
@@ -206,6 +211,8 @@ export function DailyReportPage() {
     setNoReport(false);
     setDate(nextDate);
   }
+  // A date typed into the phone's search ("nov 9") opens that day's report.
+  useSearchHandoff("report-date", changeDate);
   useEffect(() => {
     if (phone) return; // the phone effect below opens it
     if (searchParams.get("history") === "1" || searchParams.get("auto") === "1")
@@ -269,6 +276,10 @@ export function DailyReportPage() {
   /// Google Drive once the report has actually loaded. Reopening from history, the
   /// live refresh and View > Refresh never upload.
   function load({ silent = false, notify: notifyFailure = false, saveToDrive = false }: { silent?: boolean; notify?: boolean; saveToDrive?: boolean } = {}) {
+    if (silent && confirmedRunning.current) {
+      refreshWaiting.current = true;
+      return;
+    }
     if (!silent) {
       setError(null);
       setNoReport(false);
@@ -284,6 +295,15 @@ export function DailyReportPage() {
 
     const id = ++requestId.current;
     const requestedDate = date;
+    confirmedRunning.current = saveToDrive;
+    refreshWaiting.current = false;
+    // The confirmed Generate is over (done, empty or failed): catch up with a refresh it held back.
+    const settleConfirmed = () => {
+      if (id !== requestId.current || !confirmedRunning.current) return;
+      confirmedRunning.current = false;
+      if (refreshWaiting.current) load({ silent: true });
+    };
+    let handingOver = false;
     if (!silent) setGenerating(true);
     getDailyReport(requestedDate)
       .then((nextReport) => {
@@ -326,8 +346,10 @@ export function DailyReportPage() {
         // A confirmed Generate also hands the person a local PDF, like the copy in
         // Drive. It waits for the Daily Out and extra columns so the file is complete.
         if (saveToDrive) {
+          handingOver = true;
           void Promise.allSettled([extrasLoaded, dailyOutLoaded]).then(() => {
             if (id === requestId.current) setAutoPdf(true);
+            settleConfirmed();
           });
         }
         // Only a fresh Generate remounts the grids (every category expanded
@@ -340,6 +362,7 @@ export function DailyReportPage() {
       })
       .finally(() => {
         if (id === requestId.current) setGenerating(false);
+        if (!handingOver) settleConfirmed();
       });
   }
 

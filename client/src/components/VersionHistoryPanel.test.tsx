@@ -36,6 +36,24 @@ function open(sheet: "online" | "manual" = "online") {
 }
 
 describe("VersionHistoryPanel restore", () => {
+  it("Escape answers the confirmation first, and only then closes the panel", async () => {
+    const onClose = vi.fn();
+    render(<VersionHistoryPanel sheet="online" date="2026-10-19" shift="NIGHT" onClose={onClose} />);
+    fireEvent.click((await screen.findAllByRole("button", { name: /Ana/ }))[1]);
+    await screen.findByText("APPLE");
+    const button = screen.getByRole("button", { name: "Restore this version" }) as HTMLButtonElement;
+    await waitFor(() => expect(button.disabled).toBe(false));
+    fireEvent.click(button);
+    await screen.findByRole("button", { name: "Restore" });
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("button", { name: "Restore" })).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("cannot restore the latest version, which already is the sheet", async () => {
     open();
     const button = (await screen.findByRole("button", { name: "Restore this version" })) as HTMLButtonElement;

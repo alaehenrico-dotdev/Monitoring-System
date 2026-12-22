@@ -17,6 +17,7 @@ vi.mock("./reconcile.service", () => ({ findStockDrift: vi.fn().mockResolvedValu
 
 import { buildPushMessage, MAX_SUBSCRIPTIONS_PER_USER, newUrgent, removePushSubscription, runAlertCheck, savePushSubscription, startAlerts, type AlertItem } from "./alerts.service";
 import { invalidate } from "../lib/cache";
+import { recordRequest, resetMetrics } from "../lib/metrics";
 
 const item = (id: string, severity: AlertItem["severity"], title = id, link = "/x"): AlertItem => ({ id, kind: "low-stock", severity, title, detail: "", link });
 const sub = (id: number, endpoint = `https://fcm.googleapis.com/fcm/send/${id}`) => ({ id, userId: 1, endpoint, p256dh: "k", auth: "a" });
@@ -31,6 +32,28 @@ beforeEach(() => {
   mocks.prisma.alertSeen.createMany.mockResolvedValue({ count: 0 });
   mocks.prisma.pushSubscription.deleteMany.mockResolvedValue({ count: 0 });
   mocks.send.mockResolvedValue({});
+});
+
+describe("server errors", () => {
+  const announced = () => mocks.prisma.alertSeen.createMany.mock.calls.flatMap(([a]) => a.data.map((d: { id: string }) => d.id));
+  beforeEach(() => {
+    resetMetrics();
+    queueWith();
+    mocks.prisma.pushSubscription.findMany.mockResolvedValue([sub(1)]);
+  });
+
+  it("tells the admins when requests keep failing", async () => {
+    for (let i = 0; i < 5; i++) recordRequest("PUT /x", 500, 1);
+    await runAlertCheck();
+    expect(announced()).toEqual(["server-errors"]);
+    expect(mocks.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays quiet about a few", async () => {
+    for (let i = 0; i < 4; i++) recordRequest("PUT /x", 500, 1);
+    await runAlertCheck();
+    expect(announced()).toEqual([]);
+  });
 });
 
 describe("newUrgent", () => {

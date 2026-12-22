@@ -1,5 +1,6 @@
 import nodemailer, { type Transporter } from "nodemailer";
 import { env } from "../config/env";
+import { sleep } from "../utils/resilience";
 
 let transporter: Transporter | null = null;
 
@@ -24,5 +25,14 @@ function getTransporter(): Transporter {
 /// The ONLY place mail leaves the app. Moving from Gmail to Resend/Brevo/any SMTP means editing this file.
 export async function sendMail(opts: { to: string; subject: string; text: string; html?: string }): Promise<void> {
   if (!mailConfigured()) throw new Error("Mail is not configured");
-  await getTransporter().sendMail({ from: env.mail.from, ...opts });
+  const send = () => getTransporter().sendMail({ from: env.mail.from, ...opts });
+  try {
+    await send();
+  } catch (err) {
+    // Tried once more only when the mail server was never reached. After that point the message
+    // may already be on its way, and a second try would send it twice.
+    if ((err as { command?: string }).command !== "CONN") throw err;
+    await sleep(1_000);
+    await send();
+  }
 }

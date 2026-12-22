@@ -1,5 +1,5 @@
 import { ManualCount, Prisma, Shift, StockLocation } from "@prisma/client";
-import { prisma, type Db } from "../lib/prisma";
+import { prisma, serializableTransaction, type Db } from "../lib/prisma";
 import { manualCountRepository } from "../repositories/manualCountRepository";
 import { dailyOnlineStockRepository } from "../repositories/dailyOnlineStockRepository";
 import { dailyOfflineStockRepository } from "../repositories/dailyOfflineStockRepository";
@@ -71,7 +71,7 @@ export async function saveManualCount(
   db?: Db,
 ): Promise<ManualCount> {
   if (!db) {
-    const saved = await prisma.$transaction((tx) =>
+    const saved = await serializableTransaction((tx) =>
       saveManualCount(productId, entryDate, shift, location, manualCount, userId, importBatchId, tx),
     );
     broadcastRealtimeEvent(SCOPES.audit);
@@ -140,7 +140,7 @@ export async function deleteManualCount(
   db?: Db,
 ): Promise<boolean> {
   if (!db) {
-    const deleted = await prisma.$transaction((tx) => deleteManualCount(productId, entryDate, shift, location, userId, tx));
+    const deleted = await serializableTransaction((tx) => deleteManualCount(productId, entryDate, shift, location, userId, tx));
     if (deleted) broadcastRealtimeEvent(SCOPES.audit);
     return deleted;
   }
@@ -496,8 +496,7 @@ export async function getVarianceReport(filters: {
     throw HttpError.badRequest(`Choose a range of at most ${MAX_VARIANCE_RANGE_DAYS} days`);
   }
 
-  const rows = await manualCountRepository.findForVarianceReport(filters);
-  return filters.flaggedOnly === false ? rows : rows.filter((r) => Number(r.variance) !== 0);
+  return manualCountRepository.findForVarianceReport({ ...filters, flaggedOnly: filters.flaggedOnly !== false });
 }
 
 export const MAX_REMARKS_LENGTH = 500;
@@ -530,7 +529,9 @@ const NOT_COUNTED_NOTE = "Not counted in this audit - treated as 0.";
  * next day opens at 0 like any other counted figure. `impliedZero` says how many were added.
  */
 export async function publishManualCounts(entryDate: Date, shift: Shift, userId?: number, applyToOpening = false) {
-  const result = await prisma.$transaction(
+  // Serializable: the walk below writes whole stock rows back. On a plain transaction it wrote
+  // them from the snapshot it began with, erasing anything an encoder saved meanwhile.
+  const result = await serializableTransaction(
     async (tx) => {
       const pending = await manualCountRepository.findUnpublishedForPeriod(entryDate, shift, tx);
       if (pending.length === 0) throw HttpError.badRequest("There are no saved counts waiting to be published for this shift");
@@ -602,7 +603,7 @@ export async function publishManualCounts(entryDate: Date, shift: Shift, userId?
       const snapshotId = await saveAuditSnapshot(entryDate, shift, now, releasedCounts, applyToOpening, userId, tx);
       return { published: pending.length, publishedAt: now, appliedToOpening: applyToOpening, leftSaved, impliedZero, snapshotId };
     },
-    { timeout: 120_000, maxWait: 10_000 },
+    { timeout: 120_000 },
   );
   broadcastRealtimeEvent(SCOPES.audit);
   return result;
@@ -715,7 +716,8 @@ export async function revertAuditSnapshot(id: number, reason: string, userId?: n
   if (why.length < 5) throw HttpError.badRequest("Give a reason (at least 5 characters)");
   if (why.length > MAX_REMARKS_LENGTH) throw HttpError.badRequest(`The reason is at most ${MAX_REMARKS_LENGTH} characters`);
 
-  const result = await prisma.$transaction(
+  // Serializable for the same reason as publishing (see publishManualCounts).
+  const result = await serializableTransaction(
     async (tx) => {
       const snapshot = await tx.auditSnapshot.findUnique({ where: { id } });
       if (!snapshot) throw HttpError.notFound("That published audit no longer exists");
@@ -748,7 +750,7 @@ export async function revertAuditSnapshot(id: number, reason: string, userId?: n
       });
       return { snapshotId: id, reverted: counts.length, keptManual, heldLocked, entryDate: snapshot.entryDate, shift: snapshot.shift };
     },
-    { timeout: 120_000, maxWait: 10_000 },
+    { timeout: 120_000 },
   );
   await logSystemEvent(
     "audit_revert",

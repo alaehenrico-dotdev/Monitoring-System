@@ -1,7 +1,7 @@
 {
   "name": "ala-eh-stocks-monitoring-system",
   "private": true,
-  "version": "2.10.1",
+  "version": "2.12.1",
   "description": "Ala Eh Food Products - Online & Offline Stocks Monitoring System (monorepo root)",
   "workspaces": [
     "server",
@@ -25,6 +25,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "e2e": "node scripts/e2e.mjs",
+    "load:test": "node scripts/load-test.mjs",
     "e2e:browser": "playwright test",
     "e2e:themes": "playwright test themes.spec.mjs"
   },

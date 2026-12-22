@@ -83,9 +83,15 @@ describe("StockGrid render cost", () => {
   });
 
   it("keeps arrow-key and Enter navigation between cells working", () => {
+    // One open category: rows 1 and 2 on screen, one under the other.
+    const rows = makeRows().map((r) => ({
+      ...r,
+      product: { ...r.product, category: "Sauces" },
+    }));
     const { container } = render(
-      <StockGrid rows={makeRows()} columns={columns} onCommit={vi.fn()} />,
+      <StockGrid rows={rows} columns={columns} onCommit={vi.fn()} />,
     );
+    fireEvent.click(container.querySelector(".ae-cat-toggle")!);
     const get = (id: string) =>
       container.querySelector<HTMLInputElement>(`input[data-cell="${id}"]`)!;
 

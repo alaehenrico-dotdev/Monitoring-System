@@ -26,6 +26,7 @@ import { Toast } from "../components/Toast";
 import { MonthCloseTab } from "./MonthCloseTab";
 import { InlineLoading } from "../components/Spinner";
 import { useRealtimeVersion } from "../context/RealtimeContext";
+import { getCurrentShiftAndDate } from "../utils/shift";
 import { colors } from "../theme";
 
 type Tab = "queue" | "closing" | "months" | "errors" | "archive";
@@ -63,11 +64,6 @@ const KIND_LABEL: Record<QueueItem["kind"], string> = {
 };
 
 const SHIFTS: Shift[] = ["MORNING", "NIGHT"];
-
-function today(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
 
 function errorMessage(e: unknown, fallback: string): string {
   return e instanceof Error ? e.message : fallback;
@@ -207,7 +203,8 @@ function QueueTab() {
 /* --------------------------------------------------------------- closing */
 
 function ClosingTab() {
-  const [date, setDate] = useState(today());
+  // The business date: after midnight the Night sheet still belongs to the day before.
+  const [date, setDate] = useState(() => getCurrentShiftAndDate().date);
   const [closures, setClosures] = useState<DayClosure[] | null>(null);
   const [readiness, setReadiness] = useState<Record<Shift, CloseReadiness | null>>({ MORNING: null, NIGHT: null });
   const [error, setError] = useState<string | null>(null);

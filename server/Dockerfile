@@ -1,6 +1,6 @@
 # Build context is the repo root (npm workspaces share one lockfile):
 #   docker build -f server/Dockerfile .
-FROM node:20-bookworm-slim AS build
+FROM node:22-bookworm-slim AS build
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends openssl \
     && rm -rf /var/lib/apt/lists/*
@@ -21,7 +21,7 @@ RUN npm run build --workspace server
 # test/dev tooling (vitest, vite, esbuild) inside the container that faces the network.
 # `prisma` is a regular dependency on purpose - the container runs `prisma migrate
 # deploy` at start (docker/start.sh), and its postinstall generates the client here.
-FROM node:20-bookworm-slim AS prod-deps
+FROM node:22-bookworm-slim AS prod-deps
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends openssl \
     && rm -rf /var/lib/apt/lists/*
@@ -32,7 +32,7 @@ COPY server/prisma server/prisma
 RUN npm ci --omit=dev --workspace server --include-workspace-root=false \
     && npm cache clean --force
 
-FROM node:20-bookworm-slim
+FROM node:22-bookworm-slim
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=4000
 WORKDIR /app/server
 # openssl: Prisma engine. mysql client: Settings > Backup & Restore shells out

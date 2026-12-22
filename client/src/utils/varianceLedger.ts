@@ -1,4 +1,4 @@
-import { toCsv } from "./csv";
+import { safeCell, toCsv } from "./csv";
 
 /// One saved manual count, as GET /reports/variance returns it.
 export interface LedgerCount {
@@ -96,20 +96,19 @@ const HEADERS = ["SKU", "Product", "Category", "Counts", "Off", "Net variance", 
 /// The ledger as CSV text. Text cells starting with = + - @ are prefixed so a
 /// stored value cannot run as a spreadsheet formula.
 export function varianceLedgerCsv(rows: LedgerRow[]): string {
-  const safe = (v: string) => (/^[=+\-@]/.test(v) ? `'${v}` : v);
   return toCsv(
     HEADERS,
     rows.map((r) => [
-      safe(r.sku ?? ""),
-      safe(r.name),
-      safe(r.category),
+      safeCell(r.sku ?? ""),
+      safeCell(r.name),
+      safeCell(r.category),
       r.counts,
       r.flagged,
       r.net,
       r.absolute,
       r.largest,
       r.lastFlaggedDate ?? "",
-      safe(r.topCounter ? `${r.topCounter.name} (${r.topCounter.times})` : ""),
+      safeCell(r.topCounter ? `${r.topCounter.name} (${r.topCounter.times})` : ""),
       `${r.explained}/${r.flagged}`,
     ]),
   );

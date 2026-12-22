@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import {
   backupToDriveNow,
   disconnectDrive,
@@ -10,8 +10,9 @@ import {
   type DriveUpload,
 } from "../api/drive";
 import { getReportOptions, updateReportOptions, type ReportOptions } from "../api/appSettings";
-import { Button } from "../components/ui";
-import { InlineLoading, Spinner } from "../components/Spinner";
+import { Button, Field, TextInput } from "../components/ui";
+import { Modal } from "../components/Modal";
+import { InlineLoading } from "../components/Spinner";
 import { Toast } from "../components/Toast";
 import { resetDriveCopyConfig } from "../utils/driveCopy";
 import { formatHour, localSlotToUtc, utcSlotToLocal, WEEKDAYS, wholeHourOffset } from "../utils/driveTime";
@@ -24,7 +25,7 @@ function formatBytes(bytes: number | null): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-type Busy = "connect" | "disconnect" | "backup" | "save" | null;
+type Busy = "disconnect" | "backup" | "save" | null;
 type KindFilter = "all" | DriveUpload["kind"];
 
 const KIND_LABEL: Record<DriveUpload["kind"], string> = { report: "Report", backup: "Backup", export: "Export" };
@@ -51,12 +52,62 @@ function DriveLogo() {
 
 /// The Connect / Reconnect button in Google's button style (white, thin grey outline, the Drive
 /// mark, dark grey text; the dark variant is in styles/shared-late.css).
-function GoogleDriveButton({ label, loadingLabel, loading, disabled, onClick }: { label: string; loadingLabel: string; loading: boolean; disabled?: boolean; onClick: () => void }) {
+function GoogleDriveButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" className="ae-gdrive-btn" disabled={disabled || loading} aria-busy={loading || undefined} onClick={onClick}>
-      {loading ? <Spinner size="sm" /> : <DriveLogo />}
-      <span>{loading ? loadingLabel : label}</span>
+    <button type="button" className="ae-gdrive-btn" onClick={onClick}>
+      <DriveLogo />
+      <span>{label}</span>
     </button>
+  );
+}
+
+/// Before leaving for Google: the admin confirms their own password, because the account
+/// connected there receives a copy of the whole database.
+function ConnectModal({ onClose }: { onClose: () => void }) {
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!password || busy) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const { url } = await startDriveConnect(password);
+      goTo(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't open Google. Try again.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal title="Connect Google Drive" width={400} onClose={onClose}>
+      <form onSubmit={handleSubmit} style={{ display: "grid", gap: 14 }} autoComplete="off">
+        <p style={{ margin: 0, fontSize: "calc(12.5px * var(--ae-fs, 1))", lineHeight: 1.5, color: colors.subtleInk }}>
+          The Google account you choose next receives the database backups. Confirm your own password to continue.
+        </p>
+        <Field label="Your password">
+          <TextInput
+            type="password"
+            autoComplete="current-password"
+            autoFocus
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            style={{ width: "100%" }}
+          />
+        </Field>
+        {error && (
+          <p role="alert" style={{ margin: 0, fontSize: "calc(12.5px * var(--ae-fs, 1))", color: colors.danger }}>
+            {error}
+          </p>
+        )}
+        <Button type="submit" disabled={busy || !password} loading={busy} loadingLabel="Opening Google…">
+          Continue to Google
+        </Button>
+      </form>
+    </Modal>
   );
 }
 
@@ -126,6 +177,7 @@ export function GoogleDriveSettings() {
   // Closing the "backing up" toast only hides it; the backup carries on.
   const [backupToastClosed, setBackupToastClosed] = useState(false);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+  const [connecting, setConnecting] = useState(false);
   const [keepText, setKeepText] = useState("");
   // What the Daily Report PDF leaves out; null until read (the switches then stay hidden).
   const [reportOptions, setReportOptions] = useState<ReportOptions | null>(null);
@@ -176,8 +228,6 @@ export function GoogleDriveSettings() {
       setBusy(null);
     }
   }
-
-  const connect = () => run("connect", startDriveConnect, ({ url }) => goTo(url));
 
   const disconnect = () =>
     run("disconnect", disconnectDrive, (next) => {
@@ -260,7 +310,7 @@ export function GoogleDriveSettings() {
               accepts a plain-http return address for localhost. Once connected, everything works from any PC.
             </div>
           )}
-          <GoogleDriveButton label="Connect Google Drive" loadingLabel="Opening Google…" loading={busy === "connect"} onClick={() => void connect()} />
+          <GoogleDriveButton label="Connect Google Drive" onClick={() => setConnecting(true)} />
         </div>
       ) : (
         <div className="ae-gd-body">
@@ -288,7 +338,7 @@ export function GoogleDriveSettings() {
           {status.lastError && (
             <div role="alert" style={{ fontSize: "calc(12.5px * var(--ae-fs, 1))", color: colors.danger }}>
               {status.lastError}{" "}
-              <GoogleDriveButton label="Reconnect" loadingLabel="Opening Google…" loading={busy === "connect"} onClick={() => void connect()} />
+              <GoogleDriveButton label="Reconnect" onClick={() => setConnecting(true)} />
             </div>
           )}
 
@@ -495,6 +545,8 @@ export function GoogleDriveSettings() {
           </section>
         </div>
       )}
+
+      {connecting && <ConnectModal onClose={() => setConnecting(false)} />}
 
       <Toast
         id="drive-backup-running"

@@ -205,10 +205,16 @@ export async function setUserActive(userId: number, isActive: boolean, actorId?:
     }
     return next;
   });
+  // Reactivating the account later must not bring back sessions opened before this (a lost
+  // laptop is a reason to deactivate), so they are ended for good, not just refused meanwhile.
+  if (!isActive) await userRepository.bumpTokenVersion(userId);
   // Deactivation should take effect immediately, not wait out
   // middleware/auth.ts's revocation-check TTL.
   invalidate(`user-status:${userId}`);
   // A deactivated account keeps no alert devices; reactivating it does not bring old ones back.
-  if (!isActive) await removeAllPushSubscriptions(userId);
+  if (!isActive) {
+    await removeAllPushSubscriptions(userId);
+    await revokeAllSessions(userId);
+  }
   return updated;
 }

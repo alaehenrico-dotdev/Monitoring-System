@@ -95,20 +95,21 @@ describe("the shared health poller", () => {
 
     const unsubscribe = subscribeServerHealth(() => {});
     await flush();
-    expect(getServerHealthSnapshot()).toEqual({ reachable: true, reconnects: 1 });
+    // The first answer is not a reconnect: pages would load everything twice.
+    expect(getServerHealthSnapshot()).toEqual({ reachable: true, reconnects: 0 });
 
     // Server goes away...
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
     await vi.advanceTimersByTimeAsync(HEALTH_CHECK_INTERVAL_MS);
-    expect(getServerHealthSnapshot()).toEqual({ reachable: false, reconnects: 1 });
+    expect(getServerHealthSnapshot()).toEqual({ reachable: false, reconnects: 0 });
 
     // ...and comes back: one more reconnect, not one per successful poll.
     fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
     await vi.advanceTimersByTimeAsync(HEALTH_CHECK_INTERVAL_MS);
-    expect(getServerHealthSnapshot()).toEqual({ reachable: true, reconnects: 2 });
+    expect(getServerHealthSnapshot()).toEqual({ reachable: true, reconnects: 1 });
 
     await vi.advanceTimersByTimeAsync(HEALTH_CHECK_INTERVAL_MS);
-    expect(getServerHealthSnapshot()).toEqual({ reachable: true, reconnects: 2 });
+    expect(getServerHealthSnapshot()).toEqual({ reachable: true, reconnects: 1 });
 
     unsubscribe();
   });

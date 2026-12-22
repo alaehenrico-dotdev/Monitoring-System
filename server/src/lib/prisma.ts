@@ -1,4 +1,5 @@
 import { Prisma, PrismaClient } from "@prisma/client";
+import { backoffMs, sleep } from "../utils/resilience";
 
 /**
  * Single shared Prisma client instance for the whole API process.
@@ -40,9 +41,12 @@ export type Db = PrismaClient | Prisma.TransactionClient;
 /// atomicity - all its writes commit or roll back together - but NOT
 /// protection against two concurrent transactions both reading the same
 /// pre-write row and each writing a Remaining Stock computed from it, so the
-/// later commit silently overwrites the earlier one's effect (a lost update;
-/// dailyOnlineStock.service.ts/dailyOfflineStock.service.ts's
-/// saveOnlineEntry/saveOfflineEntry are the only callers of this). Under
+/// later commit silently overwrites the earlier one's effect (a lost update).
+/// EVERYTHING that rewrites a stock row from what it just read has to use this:
+/// the entry saves, and whatever runs propagateOpeningStock (publishing or
+/// reverting an audit, corrections, import reverts) - one side alone is not
+/// protected. `fn` may run more than once, so it must have no effects outside
+/// the transaction (broadcast, notify and log after it returns). Under
 /// SERIALIZABLE, InnoDB turns their plain reads into locking reads, so the
 /// second transaction to touch the same row blocks behind the first instead
 /// of racing it - and if both still end up conflicting, one is aborted with
@@ -53,7 +57,7 @@ export type Db = PrismaClient | Prisma.TransactionClient;
 /// protects against: negative stock is allowed on save - see isNegativeStock.)
 export async function serializableTransaction<T>(
   fn: (tx: Prisma.TransactionClient) => Promise<T>,
-  attempts = 3,
+  { attempts = 3, timeout = 60_000 }: { attempts?: number; timeout?: number } = {},
 ): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
@@ -62,12 +66,14 @@ export async function serializableTransaction<T>(
       // legitimate edit and surface it as an error.
       return await prisma.$transaction(fn, {
         isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-        timeout: 60_000,
+        timeout,
         maxWait: 10_000,
       });
     } catch (err) {
       const isConflict = err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2034";
       if (!isConflict || attempt >= attempts) throw err;
+      // Give the other save time to finish; at once, the two would likely collide again.
+      await sleep(backoffMs(attempt, 60, 500));
     }
   }
 }

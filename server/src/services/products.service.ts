@@ -36,7 +36,7 @@ export async function createProduct(
       lowStockThreshold: data.lowStockThreshold ?? null,
     });
     await recordChange({ tableName: "products", recordId: product.id, action: "CREATE", changedById, newValue: product });
-    productRepository.invalidateCache();
+    broadcastRealtimeEvent(SCOPES.products);
     return product;
   }
 
@@ -106,6 +106,7 @@ export async function updateProduct(
 
   const updated = await productRepository.update(id, patch);
   await recordChange({ tableName: "products", recordId: id, action: "UPDATE", changedById, oldValue: existing, newValue: updated });
+  broadcastRealtimeEvent(SCOPES.products);
   return updated;
 }
 

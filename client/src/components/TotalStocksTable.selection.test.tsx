@@ -22,7 +22,10 @@ function open() {
   fireEvent.click(screen.getByRole("button", { name: /^Sauces/ }));
   fireEvent.click(screen.getByRole("button", { name: /^Grains/ }));
 }
-const press = (name: string, mods: Record<string, boolean> = {}) => fireEvent.mouseDown(screen.getByText(name), { button: 0, ...mods });
+const press = (name: string, mods: Record<string, boolean> = {}) => {
+  fireEvent.mouseDown(screen.getByText(name), { button: 0, ...mods });
+  fireEvent.mouseUp(window);
+};
 const selectedNames = () => [...document.querySelectorAll("tr.ae-row-selected .ae-cell-name")].map((td) => td.textContent);
 
 describe("TotalStocksTable - selecting rows", () => {

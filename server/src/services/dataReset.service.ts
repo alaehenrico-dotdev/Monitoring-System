@@ -43,7 +43,8 @@ export function assertValidResetToken(token: string, user: AuthUser) {
   try {
     payload = jwt.verify(token, env.jwtSecret, JWT_VERIFY_OPTIONS) as ResetTokenPayload;
   } catch {
-    throw HttpError.unauthorized("Reset passcode has expired - unlock this page again");
+    // 403, not 401: the person is still signed in, and the client ends the session on a 401.
+    throw HttpError.forbidden("Reset passcode has expired - unlock this page again");
   }
   if (payload.scope !== RESET_TOKEN_SCOPE || payload.sub !== String(user.id)) {
     throw HttpError.forbidden("Invalid reset token");
@@ -56,10 +57,9 @@ export function assertValidResetToken(token: string, user: AuthUser) {
 
 export function reserveResetToken(tokenId: string) {
   if (resetTokenStates.has(tokenId)) throw HttpError.forbidden("Reset passcode token has already been used");
+  // No timer here: a restore may take longer than the token lives. Every caller ends the
+  // reservation itself, with consumeResetToken or releaseResetToken.
   resetTokenStates.set(tokenId, "in-use");
-  setTimeout(() => {
-    if (resetTokenStates.get(tokenId) === "in-use") resetTokenStates.delete(tokenId);
-  }, 5 * 60 * 1000).unref();
 }
 
 export function consumeResetToken(tokenId: string) {
@@ -126,7 +126,14 @@ export async function resetAllData(resetToken: string, user: AuthUser) {
     //  - idempotency keys: a stored response for an old save must not replay;
     //  - month closures: a closed month would refuse every new entry dated in it;
     //  - awaiting-release items: goods recorded against a stock history that is
-    //    gone, which could only ever be released into a fresh sheet by mistake.
+    //    gone, which could only ever be released into a fresh sheet by mistake;
+    //  - the added columns themselves (sheet_extra_columns): like their names,
+    //    they would reappear, empty, on a new sheet for the same date and shift;
+    //  - auditors' submissions (and their lines, which cascade): a count of
+    //    stock that is gone, still waiting on the Audit page to be accepted;
+    //  - movement-role entries and published audit copies: records of amounts
+    //    and counts that no longer exist anywhere else;
+    //  - unlock requests: asks to open a finished page that is not finished now.
     const dayClosures = await tx.dayClosure.deleteMany();
     const reportSnapshots = await tx.dailyReportSnapshot.deleteMany();
     const extraColumnLabels = await tx.extraColumnLabel.deleteMany();
@@ -135,6 +142,11 @@ export async function resetAllData(resetToken: string, user: AuthUser) {
     const idempotencyKeys = await tx.idempotencyKey.deleteMany();
     const monthClosures = await tx.monthClosure.deleteMany();
     const pendingReleases = await tx.pendingRelease.deleteMany();
+    const sheetExtraColumns = await tx.sheetExtraColumn.deleteMany();
+    const countSubmissions = await tx.manualCountSubmission.deleteMany();
+    const roleEntries = await tx.roleEntry.deleteMany();
+    const auditSnapshots = await tx.auditSnapshot.deleteMany();
+    const unlockRequests = await tx.unlockRequest.deleteMany();
 
     const deleted = {
       onlineStock: onlineStock.count,
@@ -152,6 +164,11 @@ export async function resetAllData(resetToken: string, user: AuthUser) {
       idempotencyKeys: idempotencyKeys.count,
       monthClosures: monthClosures.count,
       pendingReleases: pendingReleases.count,
+      sheetExtraColumns: sheetExtraColumns.count,
+      countSubmissions: countSubmissions.count,
+      roleEntries: roleEntries.count,
+      auditSnapshots: auditSnapshots.count,
+      unlockRequests: unlockRequests.count,
     };
 
     await tx.changeLog.create({

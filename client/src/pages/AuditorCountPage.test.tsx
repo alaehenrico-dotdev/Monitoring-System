@@ -23,9 +23,10 @@ vi.mock("../components/PageHeader", () => ({
     </div>
   ),
 }));
+const now = vi.hoisted(() => ({ sheet: { date: "2026-11-21", shift: "NIGHT" } }));
 vi.mock("../utils/shift", async (orig) => ({
   ...(await orig<typeof import("../utils/shift")>()),
-  getCurrentShiftAndDate: () => ({ date: "2026-11-21", shift: "NIGHT" }),
+  getCurrentShiftAndDate: () => now.sheet,
 }));
 
 const P = (id: number, sku: string, name: string, category: string) => ({ id, sku, name, category, unit: "bottle", isActive: true, sortOrder: id, lowStockThreshold: null });
@@ -48,6 +49,7 @@ const chooseDropdown = (label: string | RegExp, option: RegExp) => {
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  now.sheet = { date: "2026-11-21", shift: "NIGHT" };
   Element.prototype.scrollIntoView = vi.fn();
   products.listProducts.mockResolvedValue(LIST);
   subs.getMySubmission.mockResolvedValue(DRAFT_FROM_SERVER);
@@ -457,6 +459,25 @@ describe("AuditorCountPage - edit a submitted count and history", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     expect(await screen.findByText(/already published/)).toBeTruthy();
     expect(submitButton().textContent).toContain("Submitted");
+  });
+
+  it("left open past the shift change, says the sheet is no longer the current one - and stays on it", async () => {
+    now.sheet = { date: "2026-11-21", shift: "MORNING" };
+    await open();
+    fireEvent.change(box("Special"), { target: { value: "7" } });
+    expect(screen.queryByText(/earlier/)).toBeNull();
+
+    now.sheet = { date: "2026-11-21", shift: "NIGHT" };
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    expect(screen.getByText(/an earlier shift's sheet/)).toBeTruthy();
+    expect(box("Special").value).toBe("7");
+    expect(subs.getMySubmission).not.toHaveBeenCalledWith("2026-11-21", "NIGHT");
+
+    now.sheet = { date: "2026-11-22", shift: "MORNING" };
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    expect(screen.getByText(/not today's/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back to today" }));
+    await waitFor(() => expect(subs.getMySubmission).toHaveBeenLastCalledWith("2026-11-22", "MORNING"));
   });
 
   it("History lists the auditor's own sheets and opens an earlier one, with a way back", async () => {
