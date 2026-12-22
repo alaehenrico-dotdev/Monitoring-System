@@ -134,12 +134,13 @@ function SetPasswordModal({
 }) {
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [ownPassword, setOwnPassword] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const tooShort = next.length > 0 && next.length < MIN_LENGTH;
   const mismatch = confirm.length > 0 && next !== confirm;
-  const canSubmit = next.length >= MIN_LENGTH && next === confirm && !saving;
+  const canSubmit = next.length >= MIN_LENGTH && next === confirm && ownPassword.length > 0 && !saving;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -147,7 +148,7 @@ function SetPasswordModal({
     setError(null);
     setSaving(true);
     try {
-      await setAccountPassword(account.id, next);
+      await setAccountPassword(account.id, next, ownPassword);
       showToast(`Password changed for ${account.name}.`, "success");
       onClose();
     } catch (err) {
@@ -189,6 +190,15 @@ function SetPasswordModal({
             value={confirm}
             maxLength={72}
             onChange={(e) => setConfirm(e.target.value)}
+            style={{ width: "100%" }}
+          />
+        </Field>
+        <Field label="Your password">
+          <TextInput
+            type="password"
+            autoComplete="current-password"
+            value={ownPassword}
+            onChange={(e) => setOwnPassword(e.target.value)}
             style={{ width: "100%" }}
           />
         </Field>

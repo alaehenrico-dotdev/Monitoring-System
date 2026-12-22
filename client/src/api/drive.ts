@@ -42,8 +42,9 @@ export interface DriveStatus {
 }
 
 export const getDriveStatus = () => http.get<DriveStatus>("/drive/status");
-/// The Google consent address to send the browser to.
-export const startDriveConnect = () => http.post<{ url: string }>("/drive/connect");
+/// The Google consent address to send the browser to. Needs the admin's own password: the
+/// connected account receives a copy of the whole database.
+export const startDriveConnect = (password: string) => http.post<{ url: string }>("/drive/connect", { password });
 export const disconnectDrive = () => http.post<DriveStatus>("/drive/disconnect");
 export const updateDriveSettings = (patch: Partial<DriveSettings>) => http.patch<DriveStatus>("/drive/settings", patch);
 export const backupToDriveNow = () => http.post<{ fileName: string; sizeBytes: number; status: DriveStatus }>("/drive/backup-now");

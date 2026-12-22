@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.11.0 - 2026-12-22
+
+**Upgrading a running server:** run the normal deploy. No migrations and no new settings.
+
+### Changed
+- **Creating a user, setting a password and connecting Google Drive** now ask for the admin's own password, so a stolen session alone is not enough.
+
+### Fixed
+- Deactivating an account takes effect on its very next request, and a reactivated account does not get its old sessions back.
+- Look-alike spellings of a username share one login limit.
+- Many password guesses sent at once are all counted.
+- Unreadable or too large requests get a clear 4xx answer instead of a server error.
+
 ## 2.10.3 - 2026-12-22
 
 **Upgrading a running server:** run the normal deploy. No migrations and no new settings. Rows whose Delivery (Out) total was saved without its 6th to 10th columns correct themselves the next time they are saved, and later openings can change with them.

@@ -17,10 +17,10 @@ export function listAccounts() {
   return http.get<AccountSummary[]>("/users");
 }
 
-/// Admin sets another account's (or their own) password. Passwords can only
-/// be changed this way - there is no self-service change for encoders.
-export function setAccountPassword(userId: number, password: string) {
-  return http.patch<{ success: boolean }>(`/users/${userId}/password`, { password });
+/// Admin sets another account's (or their own) password. Needs the admin's own current
+/// password too, so a stolen session alone cannot take an account over.
+export function setAccountPassword(userId: number, password: string, adminPassword: string) {
+  return http.patch<{ success: boolean }>(`/users/${userId}/password`, { password, adminPassword });
 }
 
 /// Admin issues a one-time code for someone who forgot their password. Needs the admin's own

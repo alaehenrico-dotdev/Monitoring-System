@@ -18,6 +18,35 @@ beforeEach(() => {
   api.listAccounts.mockResolvedValue(ACCOUNTS);
 });
 
+describe("UserPasswordsPage - setting a password", () => {
+  const passwordFields = () => [...dialog().querySelectorAll<HTMLInputElement>('input[type="password"]')]; // new, confirm, the admin's own
+  const openAndFill = async (own: string) => {
+    render(<UserPasswordsPage />);
+    await screen.findByText("Ana Cruz");
+    fireEvent.click(screen.getAllByRole("button", { name: "Set password" })[0]);
+    fireEvent.change(passwordFields()[0], { target: { value: "brand-new-pass" } });
+    fireEvent.change(passwordFields()[1], { target: { value: "brand-new-pass" } });
+    if (own) fireEvent.change(passwordFields()[2], { target: { value: own } });
+    return within(dialog()).getByRole("button", { name: "Change password" }) as HTMLButtonElement;
+  };
+
+  it("needs the admin's own password, and sends it along", async () => {
+    api.setAccountPassword.mockResolvedValue({ success: true });
+    const save = await openAndFill("");
+    expect(save.disabled).toBe(true);
+    fireEvent.change(passwordFields()[2], { target: { value: "my-admin-pw" } });
+    fireEvent.click(save);
+    await waitFor(() => expect(api.setAccountPassword).toHaveBeenCalledWith(1, "brand-new-pass", "my-admin-pw"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("stays open and says so when the admin's password is wrong", async () => {
+    api.setAccountPassword.mockRejectedValue(new ApiError(403, "Incorrect password"));
+    fireEvent.click(await openAndFill("nope"));
+    expect((await within(dialog()).findByRole("alert")).textContent).toBe("Incorrect password");
+  });
+});
+
 describe("UserPasswordsPage - reset codes", () => {
   it("offers a reset code for active accounts only", async () => {
     render(<UserPasswordsPage />);

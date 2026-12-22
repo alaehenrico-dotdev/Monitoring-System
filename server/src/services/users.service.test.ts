@@ -6,14 +6,17 @@ vi.mock("../lib/prisma", () => ({
 }));
 vi.mock("../lib/cache", () => ({ invalidate: vi.fn() }));
 vi.mock("../repositories/userRepository", () => ({
-  userRepository: { findByUsername: vi.fn(), findById: vi.fn(), create: vi.fn(), setActive: vi.fn(), findAllPublic: vi.fn(), setPasswordHash: vi.fn() },
+  userRepository: { findByUsername: vi.fn(), findById: vi.fn(), create: vi.fn(), setActive: vi.fn(), findAllPublic: vi.fn(), setPasswordHash: vi.fn(), bumpTokenVersion: vi.fn() },
 }));
 vi.mock("./changeLog.service", () => ({ recordChange: vi.fn() }));
+vi.mock("./session.service", () => ({ createSession: vi.fn(), revokeAllSessions: vi.fn() }));
+vi.mock("./pushSubscriptions.service", () => ({ removeAllPushSubscriptions: vi.fn() }));
 
 import { userRepository } from "../repositories/userRepository";
 import { recordChange } from "./changeLog.service";
 import { verifyPassword } from "../utils/password";
 import { invalidate } from "../lib/cache";
+import { revokeAllSessions } from "./session.service";
 import { createUser, resetUserPassword, setUserActive } from "./users.service";
 
 beforeEach(() => vi.clearAllMocks());
@@ -66,6 +69,20 @@ describe("setUserActive - audit trail", () => {
     await setUserActive(5, true, 1);
 
     expect(recordChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("setUserActive - sessions", () => {
+  it("ends every session on deactivation, so reactivating does not bring them back", async () => {
+    vi.mocked(userRepository.findById).mockResolvedValue({ id: 5, username: "cleo", isActive: true } as never);
+    await setUserActive(5, false, 1);
+    expect(userRepository.bumpTokenVersion).toHaveBeenCalledWith(5);
+    expect(revokeAllSessions).toHaveBeenCalledWith(5);
+
+    vi.clearAllMocks();
+    await setUserActive(5, true, 1);
+    expect(userRepository.bumpTokenVersion).not.toHaveBeenCalled();
+    expect(revokeAllSessions).not.toHaveBeenCalled();
   });
 });
 

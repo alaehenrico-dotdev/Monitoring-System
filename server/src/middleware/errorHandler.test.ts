@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Prisma } from "@prisma/client";
-import type { NextFunction, Request, Response } from "express";
+import express, { type NextFunction, type Request, type Response } from "express";
+import type { AddressInfo } from "node:net";
 import { errorHandler, notFoundHandler } from "./errorHandler";
 import { HttpError } from "../utils/HttpError";
 
@@ -126,6 +127,28 @@ describe("errorHandler - Prisma mapping", () => {
     const { res, sent } = makeRes();
     errorHandler(prismaKnown("P2002"), makeReq(), res, next);
     expect(JSON.stringify(sent.body)).not.toContain("internal prisma text");
+  });
+});
+
+describe("errorHandler - a request Express could not read", () => {
+  it("answers malformed JSON with 400, an oversized body with 413 and a bad address with 400, none logged as an incident", async () => {
+    const app = express();
+    app.use(express.json({ limit: "1kb" }));
+    app.post("/x/:id", (_req, res) => void res.json({ ok: true }));
+    app.use(errorHandler);
+    const server = app.listen(0);
+    try {
+      const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      const post = (path: string, body: string) => fetch(base + path, { method: "POST", headers: { "Content-Type": "application/json" }, body });
+      const bad = await post("/x/1", '{"password":"hunter2", nope');
+      expect(bad.status).toBe(400);
+      expect(await bad.text()).not.toContain("hunter2");
+      expect((await post("/x/1", JSON.stringify({ a: "x".repeat(2000) }))).status).toBe(413);
+      expect((await post("/x/%E0%A4%A", "{}")).status).toBe(400);
+      expect(errorSpy).not.toHaveBeenCalled();
+    } finally {
+      server.close();
+    }
   });
 });
 

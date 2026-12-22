@@ -60,7 +60,7 @@ Then `docker compose up -d --build`. (The first start applies a small migration 
 ### 3. Connect, from the PC that runs Docker
 
 Open the app at **`http://localhost:8080`** on that PC (not the LAN address), sign in as an admin, and go to
-Settings > Google Drive > **Connect Google Drive**. Choose the Google account, allow access, and you land back
+Settings > Google Drive > **Connect Google Drive**. Confirm your own password, choose the Google account, allow access, and you land back
 on Settings showing the account.
 
 > **Why from that PC:** Google only accepts plain `http` redirect addresses for `localhost`. Everything after

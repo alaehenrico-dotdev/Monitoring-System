@@ -33,4 +33,18 @@ describe("assertAdminPassword", () => {
     for (let i = 0; i < 5; i++) await assertAdminPassword(3, "bad").catch(() => {});
     await expect(assertAdminPassword(3, "right-password")).rejects.toMatchObject({ status: 429 });
   });
+
+  it("gives a burst of simultaneous guesses no more tries than one at a time", async () => {
+    const results = await Promise.allSettled(Array.from({ length: 12 }, () => assertAdminPassword(7, "bad")));
+    const statuses = results.map((r) => (r.status === "rejected" ? r.reason.status : 200));
+    expect(statuses.filter((s) => s === 403)).toHaveLength(5);
+    expect(statuses.filter((s) => s === 429)).toHaveLength(7);
+  });
+
+  it("does not count an attempt the database could not check", async () => {
+    findById.mockRejectedValue(new Error("db down"));
+    for (let i = 0; i < 6; i++) await expect(assertAdminPassword(8, "right-password")).rejects.toThrow("db down");
+    findById.mockResolvedValue({ passwordHash: bcrypt.hashSync("right-password", 4) });
+    await expect(assertAdminPassword(8, "right-password")).resolves.toBeUndefined();
+  });
 });
