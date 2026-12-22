@@ -16,7 +16,7 @@ export function toNum(value: unknown): number {
 /// figure to 2dp (matching the column) before it's returned - in particular
 /// before isNegativeStock ever sees it - keeps that noise from being
 /// mistaken for a real (if tiny) over-issue.
-function round2(value: number): number {
+export function round2(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 

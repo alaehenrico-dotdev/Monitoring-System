@@ -25,6 +25,8 @@ export interface VarianceReportFilters {
   category?: string;
   location?: StockLocation;
   shift?: Shift;
+  /// Only counts that differ from the system figure.
+  flaggedOnly?: boolean;
 }
 
 /// Section 5.4 - manual_counts: physical count capture; variance is derived, never typed.
@@ -71,19 +73,34 @@ export const manualCountRepository = {
   /// Batched findLatestBefore - one latest count per product. `createdAtByProduct`
   /// carries the saved row's first-save time for the products that already have
   /// one (see findLatestBefore); the rest read the latest applied count.
+  ///
+  /// `priorDateByProduct` is the date of the row each product would otherwise open from. A count
+  /// older than that row never wins, so those are not read: without it every grid load went
+  /// through every audit ever applied.
   async findLatestBeforeForProducts(
     productIds: number[],
     entryDate: Date,
     location: StockLocation,
     createdAtByProduct?: Map<number, Date>,
+    priorDateByProduct?: Map<number, Date>,
   ) {
     if (!productIds.length) return [];
+    // Products that share a prior date (nearly all of them) share one condition.
+    const byPriorDate = new Map<number | undefined, number[]>();
+    for (const id of productIds) {
+      const since = priorDateByProduct?.get(id)?.getTime();
+      byPriorDate.set(since, [...(byPriorDate.get(since) ?? []), id]);
+    }
     const where = {
       productId: { in: productIds },
       location,
       publishedAt: { not: null },
       appliedToOpening: true,
       entryDate: { lt: entryDate },
+      OR: [...byPriorDate].map(([since, ids]) => ({
+        productId: { in: ids },
+        ...(since === undefined ? {} : { entryDate: { gte: new Date(since) } }),
+      })),
     };
     const orderBy = [{ entryDate: "desc" as const }, { shift: "desc" as const }];
     if (!createdAtByProduct?.size) {
@@ -206,6 +223,7 @@ export const manualCountRepository = {
         entryDate: { gte: filters.startDate, lte: filters.endDate },
         // An opening balance seeds the system; it is not an audit result.
         isOpeningBalance: false,
+        variance: filters.flaggedOnly ? { not: 0 } : undefined,
         productId: filters.productId,
         location: filters.location,
         shift: filters.shift,

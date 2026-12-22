@@ -25,6 +25,9 @@ vi.mock("../repositories/dailyOnlineStockRepository", () => ({
     upsert: vi.fn(),
   },
 }));
+const { findForProduct, replaceColumns } = vi.hoisted(() => ({ findForProduct: vi.fn(), replaceColumns: vi.fn() }));
+vi.mock("../repositories/dailyStockExtraRepository", () => ({ dailyStockExtraRepository: { findForProduct, replaceColumns } }));
+vi.mock("../repositories/sheetExtraColumnRepository", () => ({ sheetExtraColumnRepository: { sync: vi.fn() } }));
 vi.mock("../repositories/productRepository", () => ({
   productRepository: {
     findActiveById: vi.fn(),
@@ -46,6 +49,7 @@ const SHIFT = "NIGHT" as const;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  findForProduct.mockResolvedValue([]);
   vi.mocked(productRepository.findActiveById).mockResolvedValue({ id: PRODUCT_ID, name: "Sweet A" } as never);
   vi.mocked(dailyOfflineStockRepository.findByProductAndDate).mockResolvedValue(null);
   vi.mocked(dailyOnlineStockRepository.findByProductAndDate).mockResolvedValue(null);
@@ -157,5 +161,59 @@ describe("saveOfflineEntry - Delivery (Out) is the sum of the five delivery slot
       expect.objectContaining({ delivery1: 12, deliveryOut: 12 }),
       expect.anything(),
     );
+  });
+});
+
+describe("saveOfflineEntry - Delivery amounts past the fifth", () => {
+  const row = { id: 7, openingStock: 100, delivery1: 1, delivery2: 2, delivery3: 3, delivery4: 4, delivery5: 5, deliveryOut: 25 };
+  const sixth = { productId: PRODUCT_ID, columnKey: "deliveryOut", slotIndex: 6, amount: "10" };
+  beforeEach(() => {
+    vi.mocked(dailyOfflineStockRepository.getOpeningStock).mockResolvedValue(100);
+    vi.mocked(dailyOfflineStockRepository.findByProductAndDate).mockResolvedValue(row as never);
+    findForProduct.mockResolvedValue([sixth]);
+  });
+
+  it("stay in the total when another field, or one of the five, is saved", async () => {
+    await saveOfflineEntry(PRODUCT_ID, DATE, SHIFT, { productionIn: 5 });
+    expect(dailyOfflineStockRepository.upsert).toHaveBeenLastCalledWith(7, expect.objectContaining({ deliveryOut: 25, remainingStock: 80 }), expect.anything());
+    await saveOfflineEntry(PRODUCT_ID, DATE, SHIFT, { delivery1: 2 });
+    expect(dailyOfflineStockRepository.upsert).toHaveBeenLastCalledWith(7, expect.objectContaining({ deliveryOut: 26 }), expect.anything());
+    // None of them asked for the stored amount to go.
+    for (const call of replaceColumns.mock.calls) expect(call[4]).toEqual([]);
+  });
+
+  it("are replaced by a flat Delivery (Out), which is the whole figure", async () => {
+    await saveOfflineEntry(PRODUCT_ID, DATE, SHIFT, { deliveryOut: 15 });
+    expect(dailyOfflineStockRepository.upsert).toHaveBeenCalledWith(7, expect.objectContaining({ delivery1: 15, delivery2: 0, deliveryOut: 15 }), expect.anything());
+    expect(replaceColumns).toHaveBeenCalledWith("OFFLINE", PRODUCT_ID, DATE, SHIFT, ["deliveryOut"], [], undefined, expect.anything());
+  });
+});
+
+describe("saveOfflineEntry - added-column amounts that no longer add up to their total", () => {
+  const amount = (columnKey: string, slotIndex: number, value: number) => ({ productId: PRODUCT_ID, columnKey, slotIndex, amount: String(value) });
+  const dropped = () => replaceColumns.mock.calls.filter((c) => c[5].length === 0 && c[4].length > 0).map((c) => [c[0], c[4]]);
+  beforeEach(() => vi.mocked(dailyOfflineStockRepository.getOpeningStock).mockResolvedValue(100));
+
+  it("drops the ones behind a total changed on its own, and keeps the ones that still match", async () => {
+    vi.mocked(dailyOfflineStockRepository.findByProductAndDate).mockResolvedValue({ id: 7, openingStock: 100, productionIn: 10, backloads: 0.3 } as never);
+    findForProduct.mockResolvedValue([amount("productionIn", 1, 4), amount("productionIn", 2, 6), amount("backloads", 1, 0.1), amount("backloads", 2, 0.2)]);
+    await saveOfflineEntry(PRODUCT_ID, DATE, SHIFT, { productionIn: 12 });
+    expect(dropped()).toEqual([["OFFLINE", ["productionIn"]]]);
+  });
+
+  it("drops the other page's ones when a transfer mirrored to it changes its total", async () => {
+    vi.mocked(dailyOnlineStockRepository.findByProductAndDate).mockResolvedValue({ id: 50, openingStock: 20, stockOutOlToOff: 5 } as never);
+    findForProduct.mockImplementation(async (location: string) => (location === "ONLINE" ? [amount("stockOutOlToOff", 1, 2), amount("stockOutOlToOff", 2, 3)] : []));
+    await saveOfflineEntry(PRODUCT_ID, DATE, SHIFT, { stockInOlToOff: 8 });
+    expect(dailyOnlineStockRepository.upsert).toHaveBeenCalledWith(50, expect.objectContaining({ stockOutOlToOff: 8 }), expect.anything());
+    expect(dropped()).toEqual([["ONLINE", ["stockOutOlToOff"]]]);
+  });
+});
+
+describe("saveOfflineEntry - Upsell (Out)", () => {
+  it("refuses a fraction with a clear message instead of leaving it to the database", async () => {
+    vi.mocked(dailyOfflineStockRepository.getOpeningStock).mockResolvedValue(10);
+    await expect(saveOfflineEntry(PRODUCT_ID, DATE, SHIFT, { upsellOut: 1.5 })).rejects.toMatchObject({ status: 400, message: "Upsell (Out) must be a whole number." });
+    expect(dailyOfflineStockRepository.upsert).not.toHaveBeenCalled();
   });
 });

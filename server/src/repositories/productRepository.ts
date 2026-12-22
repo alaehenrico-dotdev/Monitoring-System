@@ -65,19 +65,24 @@ export const productRepository = {
   /// Rows anywhere that point at this product. Any of them means it has history
   /// and must be deactivated, not deleted (the foreign keys would refuse anyway).
   async countReferences(id: number): Promise<number> {
-    const [online, offline, extras, counts, pending] = await Promise.all([
+    const [online, offline, extras, counts, pending, roleEntries, auditorLines] = await Promise.all([
       prisma.dailyOnlineStock.count({ where: { productId: id } }),
       prisma.dailyOfflineStock.count({ where: { productId: id } }),
       prisma.dailyStockExtra.count({ where: { productId: id } }),
       prisma.manualCount.count({ where: { productId: id } }),
       prisma.pendingRelease.count({ where: { productId: id } }),
+      prisma.roleEntry.count({ where: { productId: id } }),
+      prisma.manualCountSubmissionLine.count({ where: { productId: id } }),
     ]);
-    return online + offline + extras + counts + pending;
+    return online + offline + extras + counts + pending + roleEntries + auditorLines;
   },
 
-  delete(id: number) {
+  // The writes below clear the cache AFTER they land: cleared before, a grid loading in
+  // between would put the old list straight back for another minute.
+  async delete(id: number) {
+    const deleted = await prisma.product.delete({ where: { id } });
     invalidatePrefix(CACHE_PREFIX);
-    return prisma.product.delete({ where: { id } });
+    return deleted;
   },
 
   findByNameAndCategory(name: string, category: string) {
@@ -96,13 +101,15 @@ export const productRepository = {
     invalidatePrefix(CACHE_PREFIX);
   },
 
-  create(data: ProductCreateData) {
+  async create(data: ProductCreateData) {
+    const created = await prisma.product.create({ data });
     invalidatePrefix(CACHE_PREFIX);
-    return prisma.product.create({ data });
+    return created;
   },
 
-  update(id: number, data: ProductUpdateData) {
+  async update(id: number, data: ProductUpdateData) {
+    const updated = await prisma.product.update({ where: { id }, data });
     invalidatePrefix(CACHE_PREFIX);
-    return prisma.product.update({ where: { id }, data });
+    return updated;
   },
 };

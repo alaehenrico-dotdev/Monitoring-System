@@ -57,9 +57,28 @@ describe("only published counts carry forward as an opening stock", () => {
     expect(out[0]).not.toHaveProperty("publishedAt");
   });
 
+  it("the batched lookup reads no count older than the row a product would open from", async () => {
+    const day = (d: string) => new Date(`${d}T00:00:00.000Z`);
+    const prior = new Map([[1, day("2026-06-14")], [2, day("2026-06-14")], [3, day("2026-05-01")]]);
+    await manualCountRepository.findLatestBeforeForProducts([1, 2, 3, 4], DATE, "ONLINE", undefined, prior);
+    expect(prismaMock.manualCount.findMany.mock.calls[0][0].where.OR).toEqual([
+      { productId: { in: [1, 2] }, entryDate: { gte: day("2026-06-14") } },
+      { productId: { in: [3] }, entryDate: { gte: day("2026-05-01") } },
+      // Never saved: any earlier applied count may open it.
+      { productId: { in: [4] } },
+    ]);
+  });
+
   it("findManyForKeys ignores unpublished counts", async () => {
     await manualCountRepository.findManyForKeys([{ productId: 1, entryDate: DATE, shift: "NIGHT" }], "ONLINE");
     expect(prismaMock.manualCount.findMany.mock.calls[0][0].where).toMatchObject({ publishedAt: { not: null } });
+  });
+
+  it("the Variance Report leaves counts with no difference in the database unless they are asked for", async () => {
+    const range = { startDate: DATE, endDate: DATE };
+    await manualCountRepository.findForVarianceReport({ ...range, flaggedOnly: true });
+    await manualCountRepository.findForVarianceReport({ ...range, flaggedOnly: false });
+    expect(prismaMock.manualCount.findMany.mock.calls.map((c) => c[0].where.variance)).toEqual([{ not: 0 }, undefined]);
   });
 
   it("the Audit sheet's own list is not filtered - unpublished counts are still shown and editable", async () => {

@@ -1,8 +1,8 @@
 import { Shift } from "@prisma/client";
-import { prisma } from "../lib/prisma";
+import { prisma, serializableTransaction } from "../lib/prisma";
 import { HttpError } from "../utils/HttpError";
 import { broadcastRealtimeEvent } from "../lib/realtime";
-import { assertEarlierDaysFinished, closePeriod, isSideLocked, otherLocation, type EntryLocation } from "./dayLock.service";
+import { assertEarlierDaysFinished, closePeriod, finishState, isSideLocked, otherLocation, type EntryLocation } from "./dayLock.service";
 import { buildDailyReport } from "./reports.service";
 import { saveSnapshot } from "./dailyReportSnapshot.service";
 import { notifyDailyReportSaved } from "../lib/reportSaved";
@@ -13,6 +13,9 @@ import { logSystemEvent } from "./changeLog.service";
 
 /// The shortest reason a supervisor may give when signing off negative stock.
 const MIN_SIGNOFF_REASON = 3;
+
+/// How often finishing starts over because the day changed while it was being checked.
+const FINISH_ATTEMPTS = 3;
 
 /// What an encoder is about to lock by finishing a page, so the confirmation
 /// can say so: how many products have saved entries in each grid, and which
@@ -82,6 +85,11 @@ export async function getFinishChecklist(entryDate: Date, shift: Shift, location
  * freezes the report, and until then the report stays live.
  *
  * Idempotent: finishing a page that is already locked changes nothing.
+ *
+ * Everything is decided from one state of the day: if the other page is finished, or
+ * anything is saved, between the checks and the lock, it starts over. (Both encoders
+ * finishing at the same moment used to each see the other page as open, so the day
+ * ended up locked with no saved report.)
  */
 export async function finishDay(
   entryDate: Date,
@@ -91,6 +99,23 @@ export async function finishDay(
   /// A supervisor/admin may finish over negative stock by giving a reason.
   signOff: { allowed: boolean; reason?: string } = { allowed: false },
 ) {
+  for (let attempt = 1; attempt <= FINISH_ATTEMPTS; attempt++) {
+    const done = await tryFinishDay(entryDate, shift, location, userId, signOff);
+    if (done) return done;
+  }
+  throw HttpError.conflict("Entries for this day kept changing while it was being finished. Wait for the other saves to complete, then try again.");
+}
+
+/// One attempt; null when the day changed under it and nothing was locked.
+async function tryFinishDay(
+  entryDate: Date,
+  shift: Shift,
+  location: EntryLocation,
+  userId: number | undefined,
+  signOff: { allowed: boolean; reason?: string },
+) {
+  const today = { gte: entryDate, lte: entryDate };
+  const state = await finishState(today);
   const summary = await getFinishSummary(entryDate, shift, location);
   if (summary.alreadyFinished) return { ...summary, finished: false };
   // Days are finished in order, per page.
@@ -103,6 +128,7 @@ export async function finishDay(
 
   // Negative stock is allowed while entering (an Out can come before its In) but
   // is not locked in silently: an encoder has to fix it, a supervisor may sign it off.
+  let signedOff: string | null = null;
   if (summary.negatives.length > 0) {
     const what = `${summary.negatives.length} product${summary.negatives.length === 1 ? "" : "s"} end below zero stock: ${describeNegatives(summary.negatives)}.`;
     if (!signOff.allowed) {
@@ -112,11 +138,7 @@ export async function finishDay(
     if (reason.length < MIN_SIGNOFF_REASON) {
       throw HttpError.badRequest(`${what} Give a reason to sign off finishing with negative stock.`, { negatives: summary.negatives });
     }
-    await logSystemEvent(
-      "negative_stock_signoff",
-      { entryDate: toDateOnlyString(entryDate), shift, location, reason, products: summary.negatives.map((n) => ({ productId: n.productId, remainingStock: n.remainingStock })) },
-      userId,
-    );
+    signedOff = reason;
   }
 
   const other = otherLocation(location);
@@ -126,9 +148,10 @@ export async function finishDay(
 
   // The snapshot is built before the transaction (it only reads).
   const report = settled ? await buildDailyReport(entryDate) : null;
-  await prisma.$transaction(async (tx) => {
+  const locked = await serializableTransaction(async (tx) => {
+    if ((await finishState(today, tx)) !== state) return false;
     await closePeriod(entryDate, shift, { entriesOnly: true, userId, location }, tx);
-    if (!report) return;
+    if (!report) return true;
     await saveSnapshot(entryDate, report, userId, tx);
     // The saved report is listed in Daily Report History (and the Change Log),
     // where it can be opened and downloaded again at any time.
@@ -138,7 +161,16 @@ export async function finishDay(
       { type: "Daily Report", scope: day, route: `/daily-report?history=1&date=${day}`, section: "all" },
       userId,
     );
+    return true;
   });
+  if (!locked) return null;
+  if (signedOff !== null) {
+    await logSystemEvent(
+      "negative_stock_signoff",
+      { entryDate: toDateOnlyString(entryDate), shift, location, reason: signedOff, products: summary.negatives.map((n) => ({ productId: n.productId, remainingStock: n.remainingStock })) },
+      userId,
+    );
+  }
   broadcastRealtimeEvent();
   // The saved report goes to Google Drive too, if connected - after the commit,
   // so what is uploaded is exactly what was saved.

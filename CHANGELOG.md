@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.10.3 - 2026-12-22
+
+**Upgrading a running server:** run the normal deploy. No migrations and no new settings. Rows whose Delivery (Out) total was saved without its 6th to 10th columns correct themselves the next time they are saved, and later openings can change with them.
+
+### Fixed
+- **Delivery (Out) columns 6 to 10** stay in the total when another cell of the row is saved.
+- **Transfers:** saving a row no longer brings back an old transfer total on both pages.
+- **Finish day:** Online and Offline finishing at the same moment always leaves a saved Daily Report.
+- **Corrections:** approving and rejecting one request at once cannot leave the wrong figure, and approving an opening-stock request that came from an audit now changes the figure.
+- **Audits:** publishing or reverting one no longer overwrites entries being saved at the same time.
+- A repeated save that is still running is no longer run a second time beside the first.
+
+### Changed
+- Opening stock is looked up in the last 7 days first, which is much faster with years of history.
+
 ## 2.10.2 - 2026-12-22
 
 **Upgrading a running server:** install Node 22 on the server first (docs/DEPLOY-VPS.md, section 0; Docker needs nothing), then run the normal deploy. No migrations and no new settings.

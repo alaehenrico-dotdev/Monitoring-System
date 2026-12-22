@@ -129,11 +129,14 @@ export const dailyOnlineStockRepository = {
 
     const stillMissing = productIds.filter((id) => !candidates.has(id));
     if (stillMissing.length) {
-      const latest = await prisma.dailyOnlineStock.groupBy({
-        by: ["productId"],
-        where: { productId: { in: stillMissing }, entryDate: { lt: entryDate } },
-        _max: { entryDate: true },
-      });
+      const latestBefore = (ids: number[], range: { gte?: Date; lt: Date }) =>
+        prisma.dailyOnlineStock.groupBy({ by: ["productId"], where: { productId: { in: ids }, entryDate: range }, _max: { entryDate: true } });
+      // The past week first: nearly every product was saved in it, and looking further back
+      // reads every row the product ever had. Only the rest need that.
+      const latest = await latestBefore(stillMissing, { gte: new Date(entryDate.getTime() - 7 * 86_400_000), lt: entryDate });
+      const recent = new Set(latest.map((l) => l.productId));
+      const older = stillMissing.filter((id) => !recent.has(id));
+      if (older.length) latest.push(...(await latestBefore(older, { lt: entryDate })));
       const pairs = latest.filter((l) => l._max.entryDate).map((l) => ({ productId: l.productId, entryDate: l._max.entryDate as Date }));
       if (pairs.length) {
         const rows = await prisma.dailyOnlineStock.findMany({
@@ -152,7 +155,8 @@ export const dailyOnlineStockRepository = {
     }
 
     // Same rule as getOpeningStock: only an applied count beats the carry.
-    const counts = await manualCountRepository.findLatestBeforeForProducts(productIds, entryDate, "ONLINE", createdAtByProduct);
+    const priorDates = new Map([...candidates].map(([id, c]) => [id, c.entryDate]));
+    const counts = await manualCountRepository.findLatestBeforeForProducts(productIds, entryDate, "ONLINE", createdAtByProduct, priorDates);
     const countByProduct = new Map(counts.map((m) => [m.productId, m]));
 
     for (const productId of productIds) {

@@ -22,6 +22,7 @@ const saveOfflineEntry = vi.hoisted(() => vi.fn());
 vi.mock("./dailyOnlineStock.service", () => ({ saveOnlineEntry }));
 vi.mock("./dailyOfflineStock.service", () => ({ saveOfflineEntry }));
 
+import { broadcastRealtimeEvent } from "../lib/realtime";
 import { cancelPendingRelease, createPendingRelease, releasePendingRelease, updatePendingRelease } from "./pendingRelease.service";
 
 const D = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
@@ -53,6 +54,7 @@ describe("createPendingRelease", () => {
     txMock.pendingRelease.create.mockResolvedValue({ id: 1, ...base });
     await createPendingRelease(base, 3, NOW);
     expect(txMock.pendingRelease.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ productId: 11, quantity: 24, createdById: 3 }) }));
+    expect(broadcastRealtimeEvent).toHaveBeenCalledTimes(1); // other open pages show it without a reload
   });
 
   it.each([0, -1, 0.001, 100_000_000])("rejects a quantity of %s", async (quantity) => {

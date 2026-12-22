@@ -1,9 +1,9 @@
 import { Shift } from "@prisma/client";
-import { prisma } from "../lib/prisma";
+import { prisma, serializableTransaction } from "../lib/prisma";
 import { HttpError } from "../utils/HttpError";
 import { toDateOnlyString } from "../utils/date";
 import { broadcastRealtimeEvent } from "../lib/realtime";
-import { closePeriod, type EntryLocation } from "./dayLock.service";
+import { closePeriod, finishState, type EntryLocation } from "./dayLock.service";
 import { buildDailyReport } from "./reports.service";
 import { saveSnapshot } from "./dailyReportSnapshot.service";
 import { notifyDailyReportSaved } from "../lib/reportSaved";
@@ -155,6 +155,9 @@ export async function finishThrough(
   userId: number | undefined,
   opts: { acknowledgeWarnings?: boolean } = {},
 ) {
+  // Nothing older than the span limit can be finished here, so nothing older is watched (or locked).
+  const watched = { gte: new Date(throughDate.getTime() - MAX_FINISH_SPAN_DAYS * DAY_MS), lte: throughDate };
+  const state = await finishState(watched);
   const plan = await planFinishThrough(throughDate, location);
   if (plan.periods.length === 0) return { finished: 0, periods: [], warnings: [], snapshots: [] as string[] };
   if (plan.blockers.length > 0) throw HttpError.badRequest(`Can't finish through ${plan.throughDate}: ${plan.blockers.join(" ")}`, plan);
@@ -168,8 +171,12 @@ export async function finishThrough(
   const reports = new Map<string, unknown>();
   for (const day of snapshotDates) reports.set(day, await buildDailyReport(new Date(`${day}T00:00:00.000Z`)));
 
-  await prisma.$transaction(
+  await serializableTransaction(
     async (tx) => {
+      // The plan is what the encoder confirmed: if anything in it changed since, they look again.
+      if ((await finishState(watched, tx)) !== state) {
+        throw HttpError.conflict("Entries changed while these days were being finished, so nothing was locked. Review the list and try again.");
+      }
       for (const p of plan.periods) {
         await closePeriod(new Date(`${p.entryDate}T00:00:00.000Z`), p.shift, { entriesOnly: true, userId, location }, tx);
       }
@@ -178,7 +185,7 @@ export async function finishThrough(
         await recordReportHistoryIn(tx, { type: "Daily Report", scope: day, route: `/daily-report?history=1&date=${day}`, section: "all" }, userId);
       }
     },
-    { timeout: 120_000, maxWait: 10_000 },
+    { timeout: 120_000 },
   );
   broadcastRealtimeEvent();
   for (const day of snapshotDates) notifyDailyReportSaved(new Date(`${day}T00:00:00.000Z`));

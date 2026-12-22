@@ -1,4 +1,5 @@
 import { StockLocation } from "@prisma/client";
+import { round2 } from "./stockMath";
 
 /**
  * Extra input columns added to one Online/Offline grid column from its
@@ -166,7 +167,7 @@ export function sumExtras(...lists: { columnKey: string; slotIndex: number; amou
   for (const e of lists.flat()) {
     const key = extraCellKey(e.columnKey, e.slotIndex);
     const prev = sums.get(key);
-    const amount = Math.round(((prev?.amount ?? 0) + Number(e.amount)) * 100) / 100;
+    const amount = round2((prev?.amount ?? 0) + Number(e.amount));
     sums.set(key, { columnKey: e.columnKey, slotIndex: e.slotIndex, amount });
   }
   return [...sums.values()];
@@ -197,12 +198,15 @@ export function flattenExtras(extras: { columnKey: string; slotIndex: number; am
  * overwrites whatever the client sent for these columns with the sum computed
  * here, so a client that miscounts (or a hand-crafted request) can't store a
  * total that doesn't match the amounts behind it.
+ *
+ * Rounded like every other stock figure: 0.1 + 0.2 must equal the stored 0.3, or
+ * an unchanged transfer looks edited (and is re-logged, or held for approval).
  */
 export function totalsFromExtras(extras: StockExtraInput[]): Record<string, number> {
   // A Map, not an object written to by key: a column key comes from the request, and a key like "__proto__" must
   // never reach an object's prototype. Object.fromEntries makes each one a plain own property.
   const totals = new Map<string, number>();
-  for (const e of extras) totals.set(e.columnKey, (totals.get(e.columnKey) ?? 0) + e.amount);
+  for (const e of extras) totals.set(e.columnKey, round2((totals.get(e.columnKey) ?? 0) + e.amount));
   return Object.fromEntries(totals);
 }
 

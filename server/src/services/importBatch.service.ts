@@ -1,5 +1,6 @@
 import { Shift, StockLocation } from "@prisma/client";
-import { prisma } from "../lib/prisma";
+import { serializableTransaction } from "../lib/prisma";
+import { broadcastRealtimeEvent, SCOPES } from "../lib/realtime";
 import { importBatchRepository } from "../repositories/importBatchRepository";
 import { changeLogRepository } from "../repositories/changeLogRepository";
 import { deleteManualCount, saveManualCount } from "./manualCounts.service";
@@ -49,7 +50,7 @@ interface ManualCountSnapshot {
 /// reverted and others not, with the batch row still sitting there pointing
 /// at that now-inconsistent state and nothing to retry or roll back.
 export async function revertImportBatch(id: number, userId?: number) {
-  return prisma.$transaction(async (tx) => {
+  const result = await serializableTransaction(async (tx) => {
     const batch = await importBatchRepository.findById(id, tx);
     if (!batch) throw HttpError.notFound("Import batch not found");
 
@@ -91,5 +92,7 @@ export async function revertImportBatch(id: number, userId?: number) {
 
     await importBatchRepository.delete(id, tx);
     return { reverted, skipped };
-  }, { timeout: 120_000, maxWait: 10_000 });
+  }, { timeout: 120_000 });
+  broadcastRealtimeEvent(SCOPES.audit);
+  return result;
 }
