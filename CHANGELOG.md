@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.10.2 - 2026-12-22
+
+**Upgrading a running server:** install Node 22 on the server first (docs/DEPLOY-VPS.md, section 0; Docker needs nothing), then run the normal deploy. No migrations and no new settings.
+
+### Changed
+- **Node 22.** Both Docker images, `.nvmrc` and the deploy guide now use Node 22; Node 20 no longer gets security fixes.
+- Client logic tests run in plain Node instead of a simulated browser, and dates in tests no longer depend on the PC's own language setting.
+- `npm run e2e` refuses to start when something is already running at its address, so it can never reach a dev server and its database.
+
+### Security
+- One high-severity npm audit finding cleared (lock file only).
+
 ## 2.10.1 - 2026-12-17
 
 **Upgrading a running server:** run the normal deploy. No migrations and no new settings.

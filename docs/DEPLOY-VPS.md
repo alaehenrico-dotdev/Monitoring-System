@@ -19,7 +19,7 @@ client (`client/`, React, built to static files). Nginx replaces the Caddy that 
 | | |
 |---|---|
 | Site registry row (guide section 18) | `stocks.yourdomain.com` / Node + React / `/var/www/ala-eh` / port `4000` / nginx file `ala-eh` / database `ala_eh_stocks` |
-| Node version | 20 or 22 (the app is tested on both). Use 22. |
+| Node version | 22. Node 20 no longer gets security fixes, and the tests need 22. |
 | Not needed from the guide | Python, PHP, Composer, importing a schema file (this app creates its tables with migrations) |
 
 ---
@@ -81,7 +81,7 @@ You do **not** need to install PHP, Python or Composer for this app.
 ## 0. Check the tools (about 1 minute)
 
 ```bash
-node -v            # v20.x or v22.x
+node -v            # v22.x
 npm -v
 pm2 -v
 nginx -v
