@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.12.1 - 2026-12-22
+
+**Upgrading a running server:** run the normal deploy. No migrations and no new settings.
+
+### Changed
+- Headings wrap into even lines and figures in tables line up.
+- People who ask their device for less motion get no colour or size transitions.
+- Buttons are at least 40 px tall on touch screens.
+
 ## 2.12.0 - 2026-12-22
 
 **Upgrading a running server:** run the normal deploy. No migrations and no new settings.
