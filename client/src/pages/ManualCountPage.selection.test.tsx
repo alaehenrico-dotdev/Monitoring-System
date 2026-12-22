@@ -49,7 +49,10 @@ async function open() {
   chooseFromMenu("View", /Expand all categories/);
 }
 
-const press = (name: string, mods: Record<string, boolean> = {}) => fireEvent.mouseDown(screen.getByText(name), { button: 0, ...mods });
+const press = (name: string, mods: Record<string, boolean> = {}) => {
+  fireEvent.mouseDown(screen.getByText(name), { button: 0, ...mods });
+  fireEvent.mouseUp(window);
+};
 const selectedNames = () => [...document.querySelectorAll("tr.ae-row-selected .ae-cell-name")].map((td) => td.textContent);
 const bar = () => screen.queryByRole("toolbar", { name: "Selected rows" });
 const countInput = (loc: "ONLINE" | "OFFLINE", id: number) => document.querySelector<HTMLInputElement>(`[data-cell="manual-count-${loc}-${id}"]`)!;

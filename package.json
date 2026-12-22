@@ -1,7 +1,7 @@
 {
   "name": "ala-eh-stocks-monitoring-system",
   "private": true,
-  "version": "2.11.4",
+  "version": "2.11.5",
   "description": "Ala Eh Food Products - Online & Offline Stocks Monitoring System (monorepo root)",
   "workspaces": [
     "server",

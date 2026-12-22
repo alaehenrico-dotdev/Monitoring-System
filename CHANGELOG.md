@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.11.5 - 2026-12-22
+
+**Upgrading a running server:** run the normal deploy. No migrations and no new settings.
+
+### Fixed
+- **One click on a row selects one row.** The "1 row selected" bar pushed the table down while the button was still held, so the click counted as a drag over three rows. The bar now waits until the button is let go. Double-clicking no longer picks another row either.
+
 ## 2.11.4 - 2026-12-22
 
 **Upgrading a running server:** run the normal deploy. No migrations and no new settings. When Caddy is used, run `caddy validate` and reload it: files under /assets that no longer exist are now a 404.

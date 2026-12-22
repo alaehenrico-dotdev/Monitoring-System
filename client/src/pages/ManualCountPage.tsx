@@ -1663,7 +1663,7 @@ export function ManualCountPage() {
               inner wrapper, not the page - at high zoom the table scrolls
               sideways in place instead of pushing the whole page (heading,
               date/location fields) off to the right. */}
-          {selection.selected.length > 0 && (
+          {selection.showBar && (
             <GridSelectionBar
               count={selection.selected.length}
               fillTargets={countColumns.map((l) => ({ key: l, label: l === "ONLINE" ? "Online Count" : "Offline Count" }))}
@@ -1824,7 +1824,7 @@ export function ManualCountPage() {
                             <td
                               className="ae-cell-sku ae-row-pick"
                               onMouseDown={(e) => selection.press(e, r.product.id)}
-                              onMouseEnter={() => selection.enter(r.product.id)}
+                              onMouseEnter={(e) => selection.enter(e, r.product.id)}
                             >
                               {r.product.sku ?? "—"}
                               {visibleLocations.some((l) => r.breaks[l]) && (
@@ -1851,7 +1851,7 @@ export function ManualCountPage() {
                             <td
                               className="ae-cell-name ae-row-pick"
                               onMouseDown={(e) => selection.press(e, r.product.id)}
-                              onMouseEnter={() => selection.enter(r.product.id)}
+                              onMouseEnter={(e) => selection.enter(e, r.product.id)}
                               title="Click to select the row - Shift+click for a range, Ctrl+click to add"
                             >
                               {r.product.name}

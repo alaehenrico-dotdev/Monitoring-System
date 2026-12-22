@@ -126,7 +126,7 @@ export function TotalStocksTable({
 
   return (
     <>
-    {selection.selected.length > 0 && (
+    {selection.showBar && (
       <GridSelectionBar
         count={selection.selected.length}
         fillTargets={null}
@@ -241,14 +241,14 @@ export function TotalStocksTable({
                       <td
                         className="ae-cell-sku ae-row-pick"
                         onMouseDown={(e) => selection.press(e, r.product.id)}
-                        onMouseEnter={() => selection.enter(r.product.id)}
+                        onMouseEnter={(e) => selection.enter(e, r.product.id)}
                       >
                         {r.product.sku ?? "—"}
                       </td>
                       <td
                         className="ae-cell-name ae-row-pick"
                         onMouseDown={(e) => selection.press(e, r.product.id)}
-                        onMouseEnter={() => selection.enter(r.product.id)}
+                        onMouseEnter={(e) => selection.enter(e, r.product.id)}
                         title="Click to select the row - Shift+click for a range, Ctrl+click to add"
                       >
                         {r.product.name}
