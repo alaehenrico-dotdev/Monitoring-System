@@ -6,6 +6,9 @@
  * - Navigations are network-first with the cached index.html as the offline
  *   fallback (the app is a client-side-routed SPA).
  * - API requests always go to the live server and are never cached.
+ * - The version before this one keeps its cache until the next update: a tab still
+ *   running it can open a page it had not visited yet, whose files (their names carry
+ *   a hash) are no longer on the server.
  * - Only SAME-ORIGIN requests are handled here. Cross-origin ones (Google Fonts)
  *   are deliberately left to the browser: a fetch made from a service worker is
  *   checked against the CSP's connect-src, which does not allow them, so
@@ -36,18 +39,20 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) =>
-        Promise.all(
+      .then((keys) => {
+        // keys() lists the caches in the order they were made, so the last other one is the previous version.
+        const previous = keys.filter((key) => key.startsWith("ala-eh-static-") && key !== STATIC_CACHE).pop();
+        return Promise.all(
           keys
             .filter(
               (key) =>
-                (key.startsWith("ala-eh-static-") && key !== STATIC_CACHE) ||
+                (key.startsWith("ala-eh-static-") && key !== STATIC_CACHE && key !== previous) ||
                 key === "ala-eh-api-v1" ||
                 key === "ala-eh-fonts-v1",
             )
             .map((k) => caches.delete(k)),
-        ),
-      )
+        );
+      })
       .then(() => self.clients.claim()),
   );
 });
@@ -78,6 +83,8 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       caches
         .match(request, { cacheName: STATIC_CACHE })
+        // Only hashed files may come from the previous version: any other name means the current one.
+        .then((hit) => hit || (url.pathname.startsWith("/assets/") ? caches.match(request) : undefined))
         .then((hit) => hit || fetch(request))
         .catch(() => Response.error()),
     );
@@ -107,16 +114,17 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   // Only a page of this app is ever opened: the link is resolved against our own origin and anything else
-  // (another origin, a non-http(s) scheme) falls back to the Admin Queue.
-  let url = "/admin-queue";
+  // (another origin, a non-http(s) scheme) falls back to the Admin Queue. The app reads its page from the part
+  // after the # (HashRouter), so "/online?date=..." is opened as "/#/online?date=...".
+  let url = "/#/admin-queue";
   try {
     const wanted = event.notification.data && event.notification.data.url;
     const target = new URL(wanted || "/admin-queue", self.location.origin);
     if (target.origin === self.location.origin && (target.protocol === "https:" || target.protocol === "http:")) {
-      url = target.pathname + target.search + target.hash;
+      url = target.hash.startsWith("#/") ? "/" + target.hash : "/#" + target.pathname + target.search;
     }
   } catch {
-    url = "/admin-queue";
+    url = "/#/admin-queue";
   }
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {

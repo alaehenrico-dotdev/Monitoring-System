@@ -90,20 +90,24 @@
 		import from_api
 	}
 
+	# Hashed files under /assets never change: cache them for a year. One that is not there (an open
+	# page asking for a file of the previous version) is a plain 404 - never index.html, which the
+	# browser would then keep as that file for the year.
+	handle /assets/* {
+		@exists file {path}
+		header @exists Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
 	# Everything else is the client. Pages and the service worker are never cached
-	# (so a new version is picked up); hashed files under /assets never change.
+	# (so a new version is picked up).
 	handle {
-		@assets path /assets/*
 		# Unhashed images in /public (logo, icons): a day is long enough to skip
 		# re-downloads, short enough that a replaced logo shows up soon.
 		@static path *.png *.ico *.jpg *.gif
-		@pages {
-			not path /assets/*
-			not path *.png *.ico *.jpg *.gif
-		}
+		@pages not path *.png *.ico *.jpg *.gif
 		header @pages Cache-Control "no-cache"
 		header @static Cache-Control "public, max-age=86400"
-		header @assets Cache-Control "public, max-age=31536000, immutable"
 
 		# A route the client owns (e.g. /daily-report) falls back to index.html.
 		try_files {path} /index.html

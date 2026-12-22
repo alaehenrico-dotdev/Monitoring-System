@@ -204,17 +204,17 @@ export function DashboardPage() {
   }, [realtimeVersion, reloadKey]);
 
   // Recent activity: the endpoint already comes back newest-first (Section
-  // 5.8) - just take the first few for a glanceable feed instead of the full
-  // log. The first load is immediate; realtime refreshes are delayed.
+  // 5.8) - just ask for the first few, for a glanceable feed instead of the
+  // full log. The first load is immediate; realtime refreshes are delayed.
   const activityLoadedRef = useRef(false);
   useEffect(() => {
     const timer = setTimeout(
       () => {
-        listChangeLog()
+        listChangeLog({}, RECENT_ACTIVITY_LIMIT)
           .then((entries) => {
             activityLoadedRef.current = true;
             setRecentActivityError(false);
-            setRecentActivity(entries.slice(0, RECENT_ACTIVITY_LIMIT));
+            setRecentActivity(entries);
           })
           .catch(() => {
             // Keep showing the last good feed if a refresh fails.

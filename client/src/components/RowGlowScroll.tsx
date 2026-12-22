@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type FocusEvent as ReactFocusEvent,
@@ -16,20 +17,24 @@ interface RingRect {
   height: number;
 }
 
+/// The rect already drawn, if `next` is the same one, so measuring a row that has not moved never re-renders.
+function keepIfSame(prev: RingRect | null, next: RingRect | null): RingRect | null {
+  if (!prev || !next) return next;
+  return prev.top === next.top && prev.left === next.left && prev.width === next.width && prev.height === next.height
+    ? prev
+    : next;
+}
+
 /**
  * Drop-in replacement for the plain `<div className="ae-table-scroll
  * table-scroll">` wrapper used by every data grid (StockGrid,
  * TotalStocksTable, ManualCountPage, ChangeLogPage, VarianceReportPage,
- * ProductsAdminPage) - adds an animated gradient hover
- * border to whichever <tr> the pointer is currently over: two thin bars (top
- * edge, bottom edge only - no left/right sides, see .ae-row-ring in
- * index.css for why) rather than a full box outline.
+ * ProductsAdminPage) - marks the row and the column last clicked or focused.
  *
- * A <tr> has no single paintable box to draw a border on - it's a row of
- * separate <td> boxes - so rather than trying to fake it per-cell, this
- * component tracks whichever row is hovered in React state, measures its
- * actual rect, and renders two bar divs sized/positioned to match its top
- * and bottom edges.
+ * A <tr> has no single paintable box to draw on - it's a row of separate <td>
+ * boxes - so rather than trying to fake it per-cell, this component measures
+ * the row's (and column's) actual rect and renders a div sized/positioned to
+ * match (.ae-row-focus / .ae-col-focus).
  */
 export function RowGlowScroll({
   children,
@@ -53,12 +58,9 @@ export function RowGlowScroll({
   focusStorageKey?: string;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const lastRowRef = useRef<Element | null>(null);
-  const [ring, setRing] = useState<RingRect | null>(null);
-  // The row last clicked - a persistent outline (as opposed to `ring`, which
-  // only ever tracks whichever row the pointer happens to be hovering right
-  // now) so a row someone just clicked into stays visibly marked after the
-  // pointer moves away, e.g. to reach for the keyboard.
+  // The row last clicked - a persistent outline, so a row someone just clicked
+  // into stays visibly marked after the pointer moves away, e.g. to reach for
+  // the keyboard.
   const focusedRowRef = useRef<Element | null>(null);
   const [focusRing, setFocusRing] = useState<RingRect | null>(null);
   const focusedCellRef = useRef<Element | null>(null);
@@ -129,29 +131,17 @@ export function RowGlowScroll({
     [rectFrom],
   );
 
-  const measure = useCallback(
-    (row: Element | null) => setRing(rectOf(row)),
-    [rectOf],
-  );
-
-  function handleMouseOver(e: ReactMouseEvent<HTMLDivElement>) {
-    // A phone has no pointer to follow and its pages are read-only: a tap would only measure
-    // the row (a forced layout) and re-render for a highlight nobody uses.
-    if (isPhoneView()) return;
-    const row = (e.target as Element).closest("tbody tr");
-    // mouseover re-fires on every child element the pointer crosses while
-    // moving around inside the same row (it bubbles, unlike mouseenter) -
-    // skip the remeasure when it's still the same row, so a plain move
-    // across cells doesn't churn state/layout reads on every pixel.
-    if (row === lastRowRef.current) return;
-    lastRowRef.current = row;
-    measure(row);
-  }
-
-  function handleMouseLeave() {
-    lastRowRef.current = null;
-    setRing(null);
-  }
+  // Measures the pinned row and column again. The row can be detached (e.g. a
+  // filter/search narrowed the table out from under it) - drop the outline
+  // rather than leave it pinned to a stale, invisible element.
+  const remeasure = useCallback(() => {
+    const row = focusedRowRef.current;
+    const cell = focusedCellRef.current;
+    const nextRow = row?.isConnected ? rectOf(row) : null;
+    const nextCol = cell?.isConnected ? colRectOf(cell) : null;
+    setFocusRing((prev) => keepIfSame(prev, nextRow));
+    setColRing((prev) => keepIfSame(prev, nextCol));
+  }, [rectOf, colRectOf]);
 
   // Pins a persistent highlight on `row` (see focusRing above) - re-pinning
   // the same row (a different cell, to edit the next field) is a no-op
@@ -235,59 +225,41 @@ export function RowGlowScroll({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusStorageKey]);
 
-  // The row currently under the ring can change size without any mouse
-  // movement at all - committing an edit, a CSV import changing row
-  // content, the window resizing. Re-measure whatever row is actually
-  // under the pointer right now (":hover" works in querySelector too) so
-  // the ring doesn't go stale and drift off the row it's meant to outline.
-  useEffect(() => {
-    if (!ring) return;
-    let frame = 0;
-    function reMeasure() {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const scrollEl = scrollRef.current;
-        if (!scrollEl) return;
-        measure(scrollEl.querySelector("tbody tr:hover"));
-      });
-    }
-    window.addEventListener("resize", reMeasure);
-    return () => {
-      window.removeEventListener("resize", reMeasure);
-      cancelAnimationFrame(frame);
-    };
-  }, [ring, measure]);
+  // The table was rendered again: a category opened or closed, a filter or a
+  // sort moved rows, an import changed them. The pinned row may sit somewhere
+  // else now, so follow it before the browser paints. (Nothing pinned: nothing
+  // to measure.)
+  const pinned = focusRing !== null || colRing !== null;
+  const pinnedRef = useRef(pinned);
+  useLayoutEffect(() => {
+    pinnedRef.current = pinned;
+  }, [pinned]);
+  useLayoutEffect(() => {
+    if (pinnedRef.current) remeasure();
+  }, [children, remeasure]);
 
-  // Same idea as the hover ring's re-measure above, but a ResizeObserver on
-  // the scroll container itself rather than a window resize listener - the
-  // focused row has to stay outlined long after the pointer has moved on
-  // (that's the whole point of it being a click-pinned selection, not a
-  // hover), including through layout changes a window resize would never
-  // fire for, like the Excel-style zoom control (ZoomControl.tsx) rescaling
-  // the table via CSS `zoom`.
+  // Layout also changes without a render here: the window resizing, a font
+  // arriving, the Excel-style zoom control (ZoomControl.tsx) rescaling the
+  // table via CSS `zoom`. The container and the table are both watched, since a
+  // table can grow inside a container that keeps its size.
+  //
+  // Depends on WHETHER something is pinned, never on the measured rects: an
+  // observer reports once as soon as it starts observing, so re-creating it for
+  // every new rect would measure and render on every frame, forever.
   useEffect(() => {
-    if (!focusRing && !colRing) return;
+    if (!pinned) return;
     const scrollEl = scrollRef.current;
     if (!scrollEl) return;
-    const observer = new ResizeObserver(() => {
-      const row = focusedRowRef.current;
-      // The row can be detached (e.g. a filter/search narrowed the table
-      // out from under it) - drop the outline rather than leave it pinned
-      // to a stale, invisible element.
-      setFocusRing(row?.isConnected ? rectOf(row) : null);
-      const cell = focusedCellRef.current;
-      setColRing(cell?.isConnected ? colRectOf(cell) : null);
-    });
+    const observer = new ResizeObserver(remeasure);
     observer.observe(scrollEl);
+    for (const table of scrollEl.querySelectorAll("table")) observer.observe(table);
     return () => observer.disconnect();
-  }, [focusRing, colRing, rectOf, colRectOf]);
+  }, [pinned, remeasure]);
 
   return (
     <div
       ref={scrollRef}
       className={`ae-table-scroll table-scroll ${className}`.trim()}
-      onMouseOver={handleMouseOver}
-      onMouseLeave={handleMouseLeave}
       onClick={handleClick}
       onFocus={handleFocus}
     >

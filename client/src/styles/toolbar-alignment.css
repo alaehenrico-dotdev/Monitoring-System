@@ -736,12 +736,13 @@
    same iridescent border as the dashboard's AI insights card (styles/dashboard.css): a 1px conic
    spectrum ring (blue, green, amber, coral red, with a faint stretch along part of the bottom so the
    light is directional) and a soft blurred halo behind it, both orbiting together once every 8s. The
-   halo brightens on hover or focus. The ring is a masked pseudo-element; the halo is two nested spans
-   (a filter runs before a mask on one element, so the inner span blurs and the outer one masks the
-   button's own area out). The angle property is registered in dashboard.css. */
+   halo brightens on hover or focus. The halo is two nested spans (a filter runs before a mask on one
+   element, so the inner span blurs and the outer one masks the button's own area out). In both, what
+   turns is a square <i> holding a still gradient, by transform alone, as in .ae-ring: this button is
+   on every page, and animating the gradient's angle repainted it (and the blur) on every frame. */
 .ae-header-search-btn--labeled {
   --ae-ai-conic: conic-gradient(
-    from var(--ae-ai-angle),
+    from 340deg,
     #4285f4 0%,
     #34a853 24%,
     #fbbc05 44%,
@@ -750,7 +751,6 @@
     #ea4335 76%,
     #4285f4 100%
   );
-  animation: ae-dash-ai-spin 8s linear infinite;
   position: relative;
   /* Its own stacking context, so the ring layers below can sit behind the label but in front of
      the header. */
@@ -764,24 +764,37 @@
   font-weight: 600;
   background: transparent;
 }
-/* The ring, drawn the sharp way: a pill filled with the gradient (::before) and a solid dark pill
+/* The ring, drawn the sharp way: a pill filled with the gradient (.ae-hsb-ring) and a solid dark pill
    one pixel smaller on top of it (::after), so what shows is a 1px edge. Both are plain rounded
    rectangles, which the browser anti-aliases smoothly, unlike a masked ring, whose curved inner edge
    came out jagged. The inner pill takes the theme's surface colour (see ::after). */
-.ae-header-search-btn--labeled::before,
+.ae-hsb-ring,
 .ae-header-search-btn--labeled::after {
-  content: "";
   position: absolute;
   border-radius: inherit;
   pointer-events: none;
 }
-.ae-header-search-btn--labeled::before {
+.ae-hsb-ring {
   inset: 0;
   z-index: -2;
-  background: var(--ae-ai-conic);
+  overflow: hidden;
   opacity: 0.8;
 }
+/* The square is wider than the pill's diagonal, so it fills the pill at every angle. */
+.ae-hsb-ring > i,
+.ae-hsb-glow i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(100% + 60px);
+  aspect-ratio: 1;
+  background: var(--ae-ai-conic);
+  transform: translate(-50%, -50%) rotate(0deg);
+  animation: ae-ring-spin 8s linear infinite;
+  will-change: transform;
+}
 .ae-header-search-btn--labeled::after {
+  content: "";
   inset: 1px;
   z-index: -1;
   /* The theme's own opaque surface (white in light mode, charcoal in dark), with the label in the
@@ -809,11 +822,12 @@
   mask-composite: exclude;
 }
 .ae-hsb-glow > span {
+  position: relative;
   display: block;
   width: 100%;
   height: 100%;
   border-radius: 999px;
-  background: var(--ae-ai-conic);
+  overflow: hidden;
   filter: blur(14px);
   opacity: 0.32;
   transition: opacity 300ms ease;
@@ -827,7 +841,8 @@
 }
 /* Reduced motion: the ring and halo stay put, still visible. */
 @media (prefers-reduced-motion: reduce) {
-  .ae-header-search-btn--labeled {
+  .ae-hsb-ring > i,
+  .ae-hsb-glow i {
     animation: none;
   }
 }

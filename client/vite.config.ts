@@ -54,12 +54,16 @@ function cspPlugin(apiOrigin: string): Plugin {
   };
 }
 
+/// Parts jsPDF loads only for doc.html() and SVG images, which this app never uses (utils/tablePdf.ts draws text,
+/// lines and tables): about 380 KB nobody should download up front. If one is ever asked for, it comes from the network.
+const UNUSED_PDF_PARTS = /^\/assets\/(html2canvas|purify\.es|index\.es)-/;
+
 /**
  * Fills the service worker's precache list (public/sw.js is copied to dist
  * as-is) with every file the build actually emitted, so the whole app - lazy
  * page chunks included - is available offline after the first load. The
- * cache version is a hash of that file list, so a new deploy (new hashed
- * asset names) replaces the old cache instead of serving stale code.
+ * cache version is a hash of those files, so a new deploy replaces the old
+ * cache instead of serving stale code.
  */
 function pwaPrecachePlugin(): Plugin {
   let outDir = "dist";
@@ -77,9 +81,12 @@ function pwaPrecachePlugin(): Plugin {
     closeBundle() {
       const files = walk(outDir)
         .map((f) => "/" + relative(outDir, f).split("\\").join("/"))
-        .filter((f) => f !== "/sw.js" && !f.endsWith(".map") && !/\.(webm|mp4)$/.test(f))
+        .filter((f) => f !== "/sw.js" && !f.endsWith(".map") && !/\.(webm|mp4)$/.test(f) && !UNUSED_PDF_PARTS.test(f))
         .sort();
-      const version = createHash("sha1").update(files.join(",")).digest("hex").slice(0, 10);
+      // The contents count, not just the names: a new logo keeps its file name, and the worker would serve the old one.
+      const hash = createHash("sha1");
+      for (const f of files) hash.update(f).update(readFileSync(join(outDir, f)));
+      const version = hash.digest("hex").slice(0, 10);
       const swPath = join(outDir, "sw.js");
       const sw = readFileSync(swPath, "utf8")
         .replace("__SW_VERSION__", version)

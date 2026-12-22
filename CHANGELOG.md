@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.11.4 - 2026-12-22
+
+**Upgrading a running server:** run the normal deploy. No migrations and no new settings. When Caddy is used, run `caddy validate` and reload it: files under /assets that no longer exist are now a 404.
+
+### Fixed
+- A tab left open during an update can still open pages it had not visited yet, or reloads once to get the new version.
+- Tapping a notification opens the right page.
+
+### Changed
+- Tables no longer keep the browser busy while nothing happens, and the search button's gold ring turns without repainting the header.
+- The dashboard asks only for the few latest changes, and pages no longer load twice on opening.
+
 ## 2.11.3 - 2026-12-22
 
 **Upgrading a running server:** run the normal deploy. No migrations and no new settings.
