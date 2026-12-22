@@ -77,13 +77,26 @@ function newKey(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/// A read is asked once more after a short wait when the failure is the passing kind: the
+/// connection dropped, or the server was restarting (a deploy). Only reads - a save has its own
+/// rules (above) and is repeated by the person. A timeout is not repeated: they have waited enough.
+const READ_RETRY_AFTER_MS = 400;
+function isPassing(err: unknown): boolean {
+  if (err instanceof ApiError) return err.status === 502 || err.status === 503 || err.status === 504;
+  return err instanceof TypeError && err.cause === undefined && navigator.onLine !== false;
+}
+
 /// Every API call goes through here, so the header seal's loading beam (utils/activity.ts)
 /// knows when the system is saving or loading - and when a request is taking long.
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (options.method && options.method !== "GET") noteOwnWrite();
   const end = beginActivity();
   try {
-    return await send<T>(path, options);
+    return await send<T>(path, options).catch(async (err: unknown) => {
+      if (options.method !== "GET" || !isPassing(err)) throw err;
+      await new Promise((resolve) => setTimeout(resolve, READ_RETRY_AFTER_MS));
+      return send<T>(path, options);
+    });
   } finally {
     end();
   }

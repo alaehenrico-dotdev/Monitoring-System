@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.12.0 - 2026-12-22
+
+**Upgrading a running server:** run the normal deploy. No migrations and no new settings.
+
+### Added
+- **Server alert.** Admins see it in the bell when 5 or more requests fail within 15 minutes.
+- **Hourly summary in the log:** requests, errors, response times and memory (docs/OPERATIONS.md, section 4).
+- **Load test:** `npm run load:test` reads the main pages as many people at once. It only reads and only runs against this computer.
+
+### Changed
+- Google Drive calls have a time limit, are tried again when that is safe, and Drive is left alone for 3 minutes after 5 failed calls in a row.
+- Saves that collide wait briefly before trying again; pages ask once more when the server is restarting; an email is tried again only if the mail server was never reached.
+- A stock result that is not a number is stopped before it is saved.
+
 ## 2.11.6 - 2026-12-22
 
 **Upgrading a running server:** run the normal deploy. No migrations and no new settings.

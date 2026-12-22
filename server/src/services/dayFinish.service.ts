@@ -1,6 +1,7 @@
 import { Shift } from "@prisma/client";
 import { prisma, serializableTransaction } from "../lib/prisma";
 import { HttpError } from "../utils/HttpError";
+import { backoffMs, sleep } from "../utils/resilience";
 import { broadcastRealtimeEvent } from "../lib/realtime";
 import { assertEarlierDaysFinished, closePeriod, finishState, isSideLocked, otherLocation, type EntryLocation } from "./dayLock.service";
 import { buildDailyReport } from "./reports.service";
@@ -102,6 +103,7 @@ export async function finishDay(
   for (let attempt = 1; attempt <= FINISH_ATTEMPTS; attempt++) {
     const done = await tryFinishDay(entryDate, shift, location, userId, signOff);
     if (done) return done;
+    if (attempt < FINISH_ATTEMPTS) await sleep(backoffMs(attempt, 60, 500));
   }
   throw HttpError.conflict("Entries for this day kept changing while it was being finished. Wait for the other saves to complete, then try again.");
 }

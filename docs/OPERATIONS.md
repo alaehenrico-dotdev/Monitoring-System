@@ -63,3 +63,22 @@ npm run restore:drill -- --latest --dry-run             # show the plan, touch n
 - To go back after a bad migration: restore the pre-migration snapshot
   (`scripts/restore.sh --file <snapshot> --yes`), then redeploy the previous version.
   Anything entered since the snapshot is lost, so decide quickly.
+
+## 4. Watching the server
+
+- **Alert:** when 5 or more requests fail on the server within 15 minutes, admins see it in the bell
+  (and as a phone/desktop notification where those are turned on). It clears by itself.
+- **Hourly summary:** the log gets one `"event":"metrics"` line an hour: requests, server errors, typical
+  and slowest-5% times, the slowest route and memory use. `pm2 logs alaeh-stocks --lines 2000 --nostream | grep '"metrics"'`
+- **One request:** every response carries an `X-Request-Id`, and the access line and any error line in the
+  log have the same `requestId`.
+- **If the whole server is down** it cannot warn anyone, so keep an outside uptime monitor on `/health`
+  (it also checks the database).
+- **Google Drive trouble:** calls are given a time limit and tried again; after 5 failed calls in a row
+  Drive is left alone for 3 minutes (`"event":"drive-paused"`). Stock entry is not affected.
+
+## 5. Load test
+
+`npm run load:test` has many people read the main pages at once and prints how fast the answers were. It
+only reads, and only runs against this computer. Use a test copy of the API and database, never the live
+one; the steps are at the top of `scripts/load-test.mjs`.

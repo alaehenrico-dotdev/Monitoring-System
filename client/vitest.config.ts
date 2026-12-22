@@ -6,7 +6,7 @@ import react from "@vitejs/plugin-react";
 // with the component tests. A new one that needs the browser fails with "document is not
 // defined" (or window, localStorage...): add it here.
 const LOGIC_TESTS_NEEDING_A_BROWSER = [
-  "src/api/{http.activity,products,serverHealth}.test.ts",
+  "src/api/{http.activity,http.readRetry,products,serverHealth}.test.ts",
   "src/hooks/*.test.ts",
   "src/pwa.test.ts",
   "src/utils/{activity,aiChat,pushNotifications,sessionHistory,unsavedWork}.test.ts",

@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import type { NextFunction, Request, Response } from "express";
+import { recordRequest } from "../lib/metrics";
 
 /// Logs one structured JSON line per request (method, path, status,
 /// duration, and the authenticated user id if any) so a request can be
@@ -17,6 +18,9 @@ export function requestLogger(req: Request, res: Response, next: NextFunction) {
 
   res.on("finish", () => {
     const durationMs = Number(process.hrtime.bigint() - start) / 1e6;
+    // The route's pattern ("/api/products/:id"), so the figures never hold ids.
+    const route = req.route?.path ? `${req.baseUrl}${String(req.route.path)}` : "(no route)";
+    recordRequest(`${req.method} ${route}`, res.statusCode, durationMs);
     // eslint-disable-next-line no-console -- structured access log, not a stray debug statement
     console.log(
       JSON.stringify({

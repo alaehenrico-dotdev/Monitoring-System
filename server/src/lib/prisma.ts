@@ -1,4 +1,5 @@
 import { Prisma, PrismaClient } from "@prisma/client";
+import { backoffMs, sleep } from "../utils/resilience";
 
 /**
  * Single shared Prisma client instance for the whole API process.
@@ -71,6 +72,8 @@ export async function serializableTransaction<T>(
     } catch (err) {
       const isConflict = err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2034";
       if (!isConflict || attempt >= attempts) throw err;
+      // Give the other save time to finish; at once, the two would likely collide again.
+      await sleep(backoffMs(attempt, 60, 500));
     }
   }
 }

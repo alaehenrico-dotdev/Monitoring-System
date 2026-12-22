@@ -2,6 +2,7 @@ import { createServer } from "http";
 import { createApp } from "./app";
 import { env } from "./config/env";
 import { logKeyWarnings } from "./config/keyChecks";
+import { startMetricsLog } from "./lib/metrics";
 import { prisma } from "./lib/prisma";
 import { attachRealtime, closeRealtime } from "./lib/realtime";
 import { startMaintenance } from "./services/maintenance.service";
@@ -16,6 +17,7 @@ logKeyWarnings(env);
 startMaintenance();
 startDriveScheduler();
 startAlerts();
+startMetricsLog();
 
 server.listen(env.port, env.host, () => {
   // eslint-disable-next-line no-console

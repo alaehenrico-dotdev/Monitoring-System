@@ -58,6 +58,10 @@ describe("every API call is counted as activity, for the header seal's loading b
   it("stops counting when the network fails", async () => {
     const p = http.get("/products");
     settle[0](new TypeError("Failed to fetch"));
+    // A read is asked once more (see http.ts); it is still one activity until that fails too.
+    await vi.waitFor(() => expect(settle).toHaveLength(2));
+    expect(getActivitySnapshot().count).toBe(1);
+    settle[1](new TypeError("Failed to fetch"));
     await expect(p).rejects.toThrow("Failed to fetch");
     expect(getActivitySnapshot().count).toBe(0);
   });
