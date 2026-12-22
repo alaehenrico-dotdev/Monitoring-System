@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.11.1 - 2026-12-22
+
+**Upgrading a running server:** run the normal deploy. No migrations and no new settings. When Nginx is used, run `sudo nginx -t` and reload it: its config has a new block for Google Drive uploads.
+
+### Fixed
+- **Restoring an older backup** no longer breaks the next update: tables newer than the backup are removed first and created again.
+- Damaged or cut-short backups are refused, by the app and by the scripts.
+- A restore keeps this server's accounts and signed-in devices, and says so if it could not.
+- A stuck database dump is stopped after 30 minutes.
+- The Daily Report in Drive is replaced only after the new one is uploaded.
+- Data Reset also clears added columns, auditor submissions, movement entries, published audit copies and unlock requests.
+
+### Security
+- The database client used for a restore cannot run shell commands from the file and does not receive the server's secrets.
+
 ## 2.11.0 - 2026-12-22
 
 **Upgrading a running server:** run the normal deploy. No migrations and no new settings.

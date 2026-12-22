@@ -18,6 +18,12 @@ import { dumpDatabaseToGzipFile } from "./backup.service";
 class FakeDump extends EventEmitter {
   stdout = new PassThrough();
   stderr = new PassThrough();
+  /// Killed: the output just ends and there is no exit code.
+  kill = vi.fn(() => {
+    this.stdout.end();
+    setImmediate(() => this.emit("close", null));
+    return true;
+  });
 }
 
 let dir: string;
@@ -67,6 +73,15 @@ describe("dumpDatabaseToGzipFile", () => {
   it("leaves no file behind when mysqldump fails, and says why", async () => {
     fakeRun("partial", 2, "Access denied for user");
     await expect(dumpDatabaseToGzipFile(file)).rejects.toThrow(/exited with code 2.*Access denied/);
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it("stops a mysqldump that never finishes, and leaves no file behind", async () => {
+    const proc = new FakeDump();
+    vi.mocked(spawn).mockReturnValue(proc as never);
+    proc.stdout.write("-- MySQL dump\n");
+    await expect(dumpDatabaseToGzipFile(file, 20)).rejects.toThrow(/took too long/);
+    expect(proc.kill).toHaveBeenCalledTimes(1);
     expect(existsSync(file)).toBe(false);
   });
 

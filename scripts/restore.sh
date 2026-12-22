@@ -97,7 +97,9 @@ fi
 # half-populated schema that looks restored.
 # First line captured on its own: `head | grep -q` closes the pipe early, and under `pipefail`
 # the decompressor's resulting SIGPIPE would make a good large dump look unrecognisable.
-FIRST_LINE="$(gzip -dc "$SRC" 2>/dev/null | head -n 1 || true)"
+# MariaDB's mysqldump puts a "sandbox mode" comment on line 1, ahead of the header: that one line is
+# skipped (as server/src/utils/dumpHeader.ts does), nothing else may come first.
+FIRST_LINE="$(gzip -dc "$SRC" 2>/dev/null | head -n 2 | sed '1{/^\/\*M![0-9]*\\*- enable the sandbox mode \*\/[[:space:]]*$/d}' | head -n 1 || true)"
 if ! grep -qE '^-- (MySQL|MariaDB) dump' <<<"$FIRST_LINE"; then
   log "Refusing to restore: $FILE is not a recognisable MySQL dump." ERROR
   exit 1
@@ -127,6 +129,29 @@ log "Restoring '$DB_NAME' from $FILE"
 gzip -dc "$SRC" | "${MYSQL_PATH:-mysql}" \
   --host "$DB_HOST" --port "$DB_PORT" --user "$DB_USER" \
   --default-character-set=utf8mb4 "$DB_NAME"
+
+# --- tables newer than the backup ----------------------------------------------
+# The dump replaces only the tables it holds. One made by a newer version stays behind, while the
+# migration history goes back to not knowing it - and 'prisma migrate deploy' then fails with "table
+# already exists", now and on every later deploy. So the tables a not-yet-applied migration will
+# create, and the dump does not hold, are dropped (same rule as the API's own restore, in
+# server/src/services/backup.service.ts). Nothing else in the database is touched.
+sql() { "${MYSQL_PATH:-mysql}" --host "$DB_HOST" --port "$DB_PORT" --user "$DB_USER" --batch --skip-column-names "$DB_NAME" -e "$1"; }
+DUMP_TABLES="$(gzip -dc "$SRC" | sed -nE 's/^CREATE TABLE (IF NOT EXISTS )?`([^`]+)`.*/\2/p')"
+if grep -qx '_prisma_migrations' <<<"$DUMP_TABLES"; then
+  APPLIED="$(sql "SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL")"
+  LEFT_OVER=""
+  for dir in "$REPO_ROOT"/server/prisma/migrations/*/; do
+    if grep -qxF "$(basename "$dir")" <<<"$APPLIED"; then continue; fi
+    while IFS= read -r table; do
+      if [[ -n "$table" ]] && ! grep -qixF "$table" <<<"$DUMP_TABLES"; then LEFT_OVER+="${LEFT_OVER:+, }\`$table\`"; fi
+    done < <(sed -nE 's/^CREATE TABLE `([A-Za-z0-9_]+)`.*/\1/p' "$dir/migration.sql")
+  done
+  if [[ -n "$LEFT_OVER" ]]; then
+    log "Dropping tables newer than this backup (the migrations create them again): $LEFT_OVER"
+    sql "SET FOREIGN_KEY_CHECKS = 0; DROP TABLE IF EXISTS $LEFT_OVER;"
+  fi
+fi
 
 log "Restore OK. Run 'npm run prisma:migrate:deploy --workspace server' if the dump predates the current schema."
 exit 0

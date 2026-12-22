@@ -79,6 +79,7 @@ import * as google from "../lib/googleDrive";
 import { dumpDatabaseToGzipFile } from "./backup.service";
 import { recordBackup } from "./backupVerify.service";
 import { open } from "../utils/secretBox";
+import { prisma } from "../lib/prisma";
 import {
   completeConnect,
   disconnect,
@@ -97,6 +98,7 @@ import {
   saveGeneratedReport,
   saveExport,
   startConnect,
+  startDriveScheduler,
 } from "./drive.service";
 
 const stateKey = `${JWT_SECRET}:drive-state`;
@@ -708,6 +710,29 @@ describe("Drive folders: exact names, and never a second folder of a name", () =
   });
 });
 
+describe("startDriveScheduler", () => {
+  it("logs a tick the database could not answer, instead of leaving a rejection that stops the server", async () => {
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.useFakeTimers();
+    vi.mocked(prisma.driveConnection.findUnique).mockRejectedValueOnce(new Error("db down")).mockRejectedValueOnce(new Error("db down"));
+    const stop = startDriveScheduler();
+    try {
+      await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
+      vi.useRealTimers();
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(log.mock.calls.filter(([line]) => String(line).includes("drive-tick-failed"))).toHaveLength(2);
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      stop();
+      vi.useRealTimers();
+      process.off("unhandledRejection", unhandled);
+      log.mockRestore();
+    }
+  });
+});
+
 describe("one file per day in Drive: Generate saves it, and never twice", () => {
   const D = (iso: string) => new Date(`${iso}T00:00:00Z`);
   const bytes = Buffer.from("pdf-bytes-v1");
@@ -752,11 +777,28 @@ describe("one file per day in Drive: Generate saves it, and never twice", () => 
     expect(db.uploads.filter((u) => u.kind === "report")).toEqual([]); // nothing was sent, so nothing is logged as sent
   });
 
-  it("replaces the file when the report has changed, trashing the old one", async () => {
+  it("replaces the file when the report has changed, trashing the old one only once the new one is there", async () => {
     driveHolds([{ id: "f1", name: FILE, md5Checksum: md5(Buffer.from("an older report")) }]);
     await expect(saveGeneratedReport(D("2026-10-22"), 7)).resolves.toBe("saved");
     expect(vi.mocked(google.trashFile).mock.calls.map((c) => c[1])).toEqual(["f1"]);
     expect(google.uploadFile).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(google.uploadFile).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(google.trashFile).mock.invocationCallOrder[0]);
+  });
+
+  it("keeps the old report when the new one cannot be uploaded", async () => {
+    driveHolds([{ id: "f1", name: FILE, md5Checksum: "old" }]);
+    vi.mocked(google.uploadFile).mockRejectedValue(new Error("Drive is full"));
+    await expect(saveGeneratedReport(D("2026-10-22"), 7)).rejects.toThrow("Drive is full");
+    expect(google.trashFile).not.toHaveBeenCalled();
+  });
+
+  it("still counts as saved when only tidying the old copy failed", async () => {
+    const warn = vi.spyOn(console, "error").mockImplementation(() => {});
+    driveHolds([{ id: "f1", name: FILE, md5Checksum: "old" }]);
+    vi.mocked(google.trashFile).mockRejectedValue(new Error("blip"));
+    await expect(saveGeneratedReport(D("2026-10-22"), 7)).resolves.toBe("saved");
+    expect(db.uploads.filter((u) => u.kind === "report").map((u) => u.status)).toEqual(["OK"]);
+    warn.mockRestore();
   });
 
   it("tidies stray extra copies, keeping the identical one", async () => {

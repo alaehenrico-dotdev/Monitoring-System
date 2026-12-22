@@ -4,7 +4,7 @@ import { spawn } from "child_process";
 import type { Request, Response } from "express";
 import { createHash } from "crypto";
 import { createReadStream, createWriteStream } from "fs";
-import { rm } from "fs/promises";
+import { readdir, readFile, rm } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
 import { Transform } from "stream";
@@ -13,9 +13,13 @@ import { createGzip } from "zlib";
 import { env } from "../config/env";
 import { HttpError } from "../utils/HttpError";
 import { isMysqldumpHeader } from "../utils/dumpHeader";
+import { prisma } from "../lib/prisma";
+import { inspectDump } from "./backupVerify.service";
 import { createBackupDecryptor, createBackupEncryptor } from "../utils/backupCrypto";
 const RESTORE_MAX_BYTES = 512 * 1024 * 1024;
 const RESTORE_TIMEOUT_MS = 10 * 60 * 1000;
+/// A mysqldump still running after this long is stuck (a lost connection, a lock), not slow.
+const DUMP_TIMEOUT_MS = 30 * 60 * 1000;
 
 function parseDatabaseUrl(databaseUrl: string) {
   const url = new URL(databaseUrl);
@@ -143,7 +147,9 @@ export async function restoreDatabaseFromStream(upload: Request): Promise<void> 
   const file = join(tmpdir(), `ala-eh-restore-${process.pid}-${Date.now()}.sql`);
   try {
     await spoolRestoreUpload(upload, file);
+    const { tables } = await inspectDump(createReadStream(file));
     await runRestore(file);
+    await dropTablesMigrationsWillCreate(tables);
   } finally {
     await rm(file, { force: true });
   }
@@ -188,12 +194,65 @@ async function spoolRestoreUpload(upload: Request, file: string): Promise<void> 
   }
 }
 
+const MIGRATIONS_DIR = join(__dirname, "../../prisma/migrations");
+
+/// The dump replaces only the tables it holds, so restoring one from before a newer table existed
+/// leaves that table standing while `_prisma_migrations` goes back to not knowing it - and the
+/// migration that creates it then fails with "table already exists", now and on every later start.
+/// So those left-over tables go, and the migrations that follow make them again. Exactly those:
+/// tables a not-yet-applied migration creates and the dump does not hold. A table no pending
+/// migration would bring back (a partial dump, something else in the database) is never touched.
+async function dropTablesMigrationsWillCreate(dumpTables: string[]): Promise<void> {
+  if (dumpTables.length === 0) return;
+  // Case-insensitive, as MySQL on Windows stores table names in lower case.
+  const keep = new Set(["_prisma_migrations", ...dumpTables.map((t) => t.toLowerCase())]);
+  const history = await prisma.$queryRaw<{ migration_name: string }[]>`SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL`;
+  const applied = new Set(history.map((r) => r.migration_name));
+
+  const leftOver = new Set<string>();
+  for (const dir of await readdir(MIGRATIONS_DIR, { withFileTypes: true })) {
+    if (!dir.isDirectory() || applied.has(dir.name)) continue;
+    const sql = await readFile(join(MIGRATIONS_DIR, dir.name, "migration.sql"), "utf8");
+    for (const [, name] of sql.matchAll(/^CREATE TABLE `(\w+)`/gm)) if (!keep.has(name.toLowerCase())) leftOver.add(name);
+  }
+  if (leftOver.size === 0) return;
+
+  // One transaction only to stay on one connection: FOREIGN_KEY_CHECKS is a session setting.
+  await prisma.$transaction(
+    async (tx) => {
+      await tx.$executeRawUnsafe("SET FOREIGN_KEY_CHECKS = 0");
+      try {
+        await tx.$executeRawUnsafe(`DROP TABLE IF EXISTS ${[...leftOver].map((name) => `\`${name}\``).join(", ")}`);
+      } finally {
+        // The connection goes back to the pool.
+        await tx.$executeRawUnsafe("SET FOREIGN_KEY_CHECKS = 1");
+      }
+    },
+    { timeout: 60_000 },
+  );
+  console.warn(JSON.stringify({ level: "info", event: "restore-dropped-newer-tables", tables: [...leftOver] }));
+}
+
+/// The `mysql` client can run shell commands found in the file it is given (`system`, `\!`), and the
+/// header check cannot see one further down. Both switches turn that off: MariaDB's client knows the
+/// first, MySQL's the second, and `loose` makes each skip the one it does not know.
+const NO_SHELL_ARGS = ["--loose-sandbox", "--loose-skip-system-command"];
+
+/// What the client itself needs from the environment (finding its files, temp folder, locale), so
+/// this server's secrets are not handed to a program that is reading an uploaded file.
+const CLIENT_ENV = new Set([
+  "PATH", "HOME", "LANG", "LC_ALL", "TZ", "TMPDIR", "TEMP", "TMP", "LD_LIBRARY_PATH",
+  "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA",
+]);
+// Names compared in upper case: Windows spells them "Path", "SystemRoot".
+const clientEnv = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => CLIENT_ENV.has(name.toUpperCase())));
+
 function runRestore(file: string): Promise<void> {
   const { host, port, user, password, database } = parseDatabaseUrl(env.databaseUrl);
 
   return new Promise((resolve, reject) => {
-    const mysql = spawn(env.mysqlPath, ["--host", host, "--port", port, "--user", user, database], {
-      env: { ...process.env, MYSQL_PWD: password },
+    const mysql = spawn(env.mysqlPath, [...NO_SHELL_ARGS, "--host", host, "--port", port, "--user", user, database], {
+      env: { ...clientEnv(), MYSQL_PWD: password },
     });
 
     let stderr = "";
@@ -280,8 +339,9 @@ export interface DumpFileSummary {
 /// instead of an HTTP response (encrypted when BACKUP_ENCRYPTION_KEY is set; the
 /// size and checksum are of the gzip, before encryption) - for the scheduled and "back up now" copies
 /// that go to Google Drive. Nothing is buffered whole: dump output flows
-/// through gzip to the file. A dump that fails leaves no file behind.
-export async function dumpDatabaseToGzipFile(filePath: string): Promise<DumpFileSummary> {
+/// through gzip to the file. A dump that fails, or is still running after
+/// `timeoutMs` and is stopped, leaves no file behind.
+export async function dumpDatabaseToGzipFile(filePath: string, timeoutMs = DUMP_TIMEOUT_MS): Promise<DumpFileSummary> {
   const { host, port, user, password, database } = parseDatabaseUrl(env.databaseUrl);
   const dump = spawn(env.mysqldumpPath, mysqldumpArgs({ host, port, user, database }), {
     env: { ...process.env, MYSQL_PWD: password },
@@ -301,6 +361,11 @@ export async function dumpDatabaseToGzipFile(filePath: string): Promise<DumpFile
     );
     dump.on("close", resolve);
   });
+  let timedOut = false;
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    dump.kill("SIGKILL");
+  }, timeoutMs);
 
   let tail = "";
   const watchDump = new Transform({
@@ -330,11 +395,14 @@ export async function dumpDatabaseToGzipFile(filePath: string): Promise<DumpFile
     ]);
     if (exit.status === "rejected") throw exit.reason;
     if (written.status === "rejected") throw written.reason;
+    if (timedOut) throw new HttpError(504, "The database dump took too long and was stopped.");
     const code = exit.value;
     if (code !== 0) throw new HttpError(500, `mysqldump exited with code ${code}${stderr.trim() ? `: ${stderr.trim()}` : ""}`);
     return { sizeBytes, sha256: hash.digest("hex"), complete: tail.includes("-- Dump completed") };
   } catch (err) {
     await rm(filePath, { force: true });
     throw err;
+  } finally {
+    clearTimeout(timeout);
   }
 }

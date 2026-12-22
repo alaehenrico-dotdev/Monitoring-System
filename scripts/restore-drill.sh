@@ -47,7 +47,7 @@ if [[ -z "${DATABASE_URL:-}" && -f "$REPO_ROOT/server/.env" ]]; then
 fi
 : "${DATABASE_URL:?DATABASE_URL is not set and was not found in server/.env}"
 
-urldecode() { printf '%b' "${1//%/\x}"; }
+urldecode() { printf '%b' "${1//%/\\x}"; }
 rest="${DATABASE_URL#*://}"
 credentials="${rest%%@*}"
 hostpath="${rest#*@}"
@@ -113,7 +113,7 @@ for table in users products _prisma_migrations; do
   n="$(count "$table")"
   if [[ "$n" == "0" ]]; then log "  $table is EMPTY in the backup" ERROR; fail=1; fi
 done
-newest="$(sql "$DRILL_DB" -e "SELECT MAX(date) FROM daily_online_stock" 2>/dev/null || true)"
+newest="$(sql "$DRILL_DB" -e "SELECT MAX(entryDate) FROM daily_online_stock" 2>/dev/null || true)"
 log "  newest stock entry in the backup: ${newest:-none}"
 
 sql -e "DROP DATABASE \`$DRILL_DB\`" && dropped=1

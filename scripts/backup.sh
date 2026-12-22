@@ -106,7 +106,7 @@ if [[ -n "$LABEL" ]]; then NAME+="_$(printf '%s' "$LABEL" | tr -cd 'A-Za-z0-9_-'
 # server/.env) - the same switch the API uses, so a cron backup and a Drive
 # backup are the same kind of file. The plain dump never touches the disk:
 # mysqldump | gzip | encrypt. Needs the built server (server/dist/cli).
-CRYPT="node $REPO_ROOT/server/dist/cli/backupCrypt.js"
+crypt() { node "$REPO_ROOT/server/dist/cli/backupCrypt.js" "$1"; }
 ENCRYPT=0
 if [[ -n "${BACKUP_ENCRYPTION_KEY:-}" ]] || grep -qE '^[[:space:]]*BACKUP_ENCRYPTION_KEY[[:space:]]*=[[:space:]]*["'"'"']?[^"'"'"'[:space:]#]' "$REPO_ROOT/server/.env" 2>/dev/null; then
   ENCRYPT=1
@@ -130,9 +130,9 @@ export MYSQL_PWD="$DB_PASS"
   --host "$DB_HOST" --port "$DB_PORT" --user "$DB_USER" \
   --single-transaction --routines --triggers \
   --no-tablespaces \
-  "$DB_NAME" | gzip -c | { if (( ENCRYPT )); then (cd "$REPO_ROOT/server" && $CRYPT encrypt); else cat; fi; } > "$PARTIAL"
+  "$DB_NAME" | gzip -c | { if (( ENCRYPT )); then (cd "$REPO_ROOT/server" && crypt encrypt); else cat; fi; } > "$PARTIAL"
 # Reads the dump back out of the file as written (decrypting if need be).
-read_dump() { if (( ENCRYPT )); then (cd "$REPO_ROOT/server" && $CRYPT decrypt) < "$PARTIAL" | gzip -dc; else gzip -dc "$PARTIAL"; fi; }
+read_dump() { if (( ENCRYPT )); then (cd "$REPO_ROOT/server" && crypt decrypt) < "$PARTIAL" | gzip -dc; else gzip -dc "$PARTIAL"; fi; }
 
 # --- verify before publishing ------------------------------------------------
 # A dump is only trusted if it starts with the MySQL/MariaDB header AND ends
@@ -143,7 +143,9 @@ read_dump() { if (( ENCRYPT )); then (cd "$REPO_ROOT/server" && $CRYPT decrypt) 
 # grep -q) quit after one line, so the decompressor feeding them is killed by SIGPIPE on any dump
 # bigger than the pipe buffer, and `set -o pipefail` then reports that as a failed pipeline - a
 # perfectly good dump discarded as "no dump header". The `|| true` absorbs exactly that.
-FIRST_LINE="$(read_dump 2>/dev/null | head -n 1 || true)"
+# MariaDB's mysqldump puts a "sandbox mode" comment on line 1, ahead of the header: that one line is
+# skipped (as server/src/utils/dumpHeader.ts does), nothing else may come first.
+FIRST_LINE="$(read_dump 2>/dev/null | head -n 2 | sed '1{/^\/\*M![0-9]*\\*- enable the sandbox mode \*\/[[:space:]]*$/d}' | head -n 1 || true)"
 if ! grep -qE '^-- (MySQL|MariaDB) dump' <<<"$FIRST_LINE"; then
   log "Verification failed - no dump header. Discarded." ERROR
   exit 1

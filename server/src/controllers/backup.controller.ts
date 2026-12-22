@@ -85,15 +85,18 @@ export async function postRestore(req: Request, res: Response) {
     // the user accounts (passwords, roles, MFA - a restore must never change who can
     // sign in or with what), and the Drive connection (a stale or foreign token in
     // the file must not replace it).
-    await keepUserAccountsAcross(async () => {
-      await keepDriveConnectionAcross(() => restoreDatabaseFromStream(req));
-      // The tables are replaced now, so the passcode is spent even if the
-      // update below fails - a retry would restore the file all over again.
-      consumeResetToken(tokenId);
-      // An older backup has an older table layout; bring it up to this version
-      // (before the accounts go back, so the users table has its current columns).
-      await applyPendingMigrations();
-    });
+    await keepUserAccountsAcross(() =>
+      keepDriveConnectionAcross(async () => {
+        await restoreDatabaseFromStream(req);
+        // The tables are replaced now, so the passcode is spent even if the
+        // update below fails - a retry would restore the file all over again.
+        consumeResetToken(tokenId);
+        // An older backup has an older table layout; bring it up to this version
+        // (before the accounts and the Drive connection go back, so their tables
+        // exist and have their current columns).
+        await applyPendingMigrations();
+      }),
+    );
     // Written into the restored database, so it is the first line of its history.
     await logSystemEvent("backup_restore", {}, req.user?.id, "UPDATE");
     res.json({ success: true });
