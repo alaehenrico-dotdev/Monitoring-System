@@ -16,6 +16,8 @@ vi.mock("../api/roleEntries", () => ({
   addRoleEntry: api.addRoleEntry,
 }));
 vi.mock("../context/RealtimeContext", () => ({ useRealtimeVersion: () => 0 }));
+vi.mock("../context/AuthContext", () => ({ useOptionalAuth: () => ({ user: { id: auth.id, role: "PRODUCTION" } }) }));
+const auth = vi.hoisted(() => ({ id: 5 }));
 // The real header needs the whole app shell; what matters is that its badge and toolbar render.
 vi.mock("../components/PageHeader", () => ({
   PageHeader: ({ title, badges, children }: { title: ReactNode; badges?: ReactNode; children?: ReactNode }) => (
@@ -43,6 +45,8 @@ const saveButton = () => screen.getAllByRole("button", { name: /^Save/ })[0];
 
 beforeEach(() => {
   vi.clearAllMocks();
+  sessionStorage.clear();
+  auth.id = 5;
   Element.prototype.scrollIntoView = vi.fn();
   api.listProducts.mockResolvedValue(LIST);
   api.getRoleEntryStatus.mockResolvedValue(open);
@@ -51,9 +55,10 @@ beforeEach(() => {
 });
 
 async function openPage() {
-  render(<ProductionEntryPage />);
+  const page = render(<ProductionEntryPage />);
   await screen.findByText("Premium");
   expandAll();
+  return page;
 }
 
 describe("ProductionEntryPage", () => {
@@ -96,6 +101,49 @@ describe("ProductionEntryPage", () => {
     await waitFor(() => expect(api.addRoleEntry).toHaveBeenCalledTimes(2));
     const [first, retry] = api.addRoleEntry.mock.calls.map((c) => c[0].batchId);
     expect(retry).toBe(first);
+  });
+
+  it("keeps an amount typed over the one being saved", async () => {
+    let finish = () => {};
+    api.addRoleEntry.mockReturnValueOnce(new Promise((r) => (finish = () => r({}))));
+    await openPage();
+    fireEvent.change(box("Special"), { target: { value: "50" } });
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(api.addRoleEntry).toHaveBeenCalledTimes(1));
+    fireEvent.change(box("Special"), { target: { value: "20" } });
+    finish();
+    await screen.findByText(/Added 1 product/);
+    expect(box("Special").value).toBe("20");
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(api.addRoleEntry).toHaveBeenCalledTimes(2));
+    const [first, second] = api.addRoleEntry.mock.calls.map((c) => c[0]);
+    expect(second.quantity).toBe(20);
+    expect(second.batchId).not.toBe(first.batchId);
+  });
+
+  it("keeps unsaved amounts when the page is left, and still retries an unconfirmed one as the same batch", async () => {
+    api.addRoleEntry.mockRejectedValueOnce(new TypeError("Request timed out"));
+    const { unmount } = await openPage();
+    fireEvent.change(box("Special"), { target: { value: "50" } });
+    fireEvent.click(saveButton());
+    await screen.findByText(/Request timed out/);
+    unmount();
+
+    await openPage();
+    expect(box("Special").value).toBe("50");
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(api.addRoleEntry).toHaveBeenCalledTimes(2));
+    const [first, retry] = api.addRoleEntry.mock.calls.map((c) => c[0].batchId);
+    expect(retry).toBe(first);
+  });
+
+  it("does not show one person's unsaved amounts to another", async () => {
+    const { unmount } = await openPage();
+    fireEvent.change(box("Special"), { target: { value: "50" } });
+    unmount();
+    auth.id = 6;
+    await openPage();
+    expect(box("Special").value).toBe("");
   });
 
   it("says a closed month is closed before anyone types", async () => {

@@ -90,6 +90,31 @@ describe("StockGrid - paste from a spreadsheet", () => {
     expect(event.defaultPrevented).toBe(false);
   });
 
+  it("replaces a figure half typed in the cell, which must not come back on blur", () => {
+    const onCommit = vi.fn();
+    const { container } = renderGrid({ onCommit });
+    const anchor = cell(container, "1:stockIn");
+    const other = cell(container, "3:stockIn");
+    anchor.focus();
+    fireEvent.change(anchor, { target: { value: "99" } });
+    paste(container, "1:stockIn", "1\t2\n3\t4");
+
+    expect(anchor.value).toBe("0"); // the row's own value again, not the typed text
+    other.focus(); // leaves the anchor
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it("keeps what is being typed in a cell the block did not write", () => {
+    const onCommit = vi.fn();
+    const { container } = renderGrid({ onCommit });
+    const anchor = cell(container, "1:stockIn");
+    anchor.focus();
+    fireEvent.change(anchor, { target: { value: "99" } });
+    paste(container, "1:stockIn", "\t2"); // a blank over the anchor leaves it unchanged
+    cell(container, "3:stockIn").focus();
+    expect(onCommit).toHaveBeenCalledWith(1, "stockIn", 99);
+  });
+
   it("takes over the paste only for a real block", () => {
     const { container } = renderGrid();
     expect(paste(container, "1:stockIn", "1\t2").defaultPrevented).toBe(true);

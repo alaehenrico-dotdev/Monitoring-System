@@ -117,12 +117,17 @@ export function CellHistoryPopover({
     function onPointerDown(e: MouseEvent) {
       if (!ref.current?.contains(e.target as Node)) onClose();
     }
+    // The page scrolling away from the cell closes this. Scrolling INSIDE it (a long
+    // history, or a reason that outgrew its box) must not: that would throw the text away.
+    function onScroll(e: Event) {
+      if (!ref.current?.contains(e.target as Node)) onClose();
+    }
     window.addEventListener("mousedown", onPointerDown);
-    window.addEventListener("scroll", onClose, true);
+    window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", onClose);
     return () => {
       window.removeEventListener("mousedown", onPointerDown);
-      window.removeEventListener("scroll", onClose, true);
+      window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", onClose);
     };
   }, [onClose]);

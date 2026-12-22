@@ -137,6 +137,34 @@ describe("ManualCountPage - toolbar from the entry pages", () => {
   });
 });
 
+describe("ManualCountPage - live figures and save status", () => {
+  it("treats a cleared count as uncounted, not as a count of 0", async () => {
+    await open();
+    // Counted: Soy Sauce 8 of 10. Cleared, it has no variance; as a 0 it would be 10 short.
+    const soy = () => screen.getByText("Soy Sauce").closest("tr")!.textContent;
+    expect(soy()).toContain("-2");
+    fireEvent.click(screen.getAllByText("Clear all")[0]);
+    await screen.findAllByText(/unsaved change/);
+    expect(soy()).not.toContain("-10");
+    expect(soy()).not.toContain("-2");
+  });
+
+  it("does not carry 'Saved' over to another sheet", async () => {
+    api.saveManualCount.mockResolvedValue({});
+    await open();
+    fireEvent.click(screen.getAllByText("Clear all")[0]);
+    await screen.findAllByText(/unsaved change/);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Save/ })[0]);
+    const dialog = await screen.findByRole("dialog");
+    const confirmDate = within(dialog).queryByRole("checkbox"); // asked for any day but today
+    if (confirmDate) fireEvent.click(confirmDate);
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Save/ }));
+    await screen.findAllByText(/^Saved \d/);
+    fireEvent.click(screen.getAllByRole("button", { name: "Previous day" })[0]);
+    await waitFor(() => expect(screen.queryAllByText(/^Saved \d/)).toHaveLength(0));
+  });
+});
+
 describe("ManualCountPage - a category with staged counts", () => {
   const bar = (name: RegExp) => screen.getByRole("button", { name });
   const hidden = (product: string) => screen.getByText(product).closest("tr")!.classList.contains("ae-row-collapsed");
@@ -455,6 +483,17 @@ describe("ManualCountPage - publishing the sheet", () => {
 
     await waitFor(() => expect(api.publishManualCounts).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), expect.any(String), true, false));
     expect(await screen.findByText(/Published 3 counts - now the next day's opening stock/)).toBeTruthy();
+  });
+
+  it("does not call a publish failed because re-reading the sheet afterwards failed", async () => {
+    api.publishManualCounts.mockResolvedValue({ published: 3, publishedAt: "2026-10-09T22:00:00.000Z" });
+    await open();
+    await screen.findAllByText("3 unpublished");
+    api.getManualCountGrid.mockRejectedValue(new Error("Request timed out"));
+    fireEvent.click(screen.getAllByRole("button", { name: /Publish/ })[0]);
+    fireEvent.click(await screen.findByRole("button", { name: "Publish 3" }));
+    expect(await screen.findByText(/Published 3 counts/)).toBeTruthy();
+    expect(screen.queryByText(/timed out/)).toBeNull();
   });
 
   it("can also use the counts as the next day's opening stock, and says how many later days could not be updated", async () => {

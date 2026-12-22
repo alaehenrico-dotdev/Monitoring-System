@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getToken } from "../api/http";
+import { getToken, tokenPayload } from "../api/http";
 import { countAllUnsavedWork } from "../utils/unsavedWork";
 
 const CHECK_MS = 30_000;
@@ -9,17 +9,8 @@ const WARN_BEFORE_MS = 5 * 60_000;
 /// when there's no token, it isn't a JWT, or it carries no `exp` - in which
 /// case this feature simply stays quiet and the 401 handling still applies.
 function tokenExpiryMs(): number | null {
-  const token = getToken();
-  const payload = token?.split(".")[1];
-  if (!payload) return null;
-  try {
-    const json = JSON.parse(
-      atob(payload.replace(/-/g, "+").replace(/_/g, "/")),
-    ) as { exp?: unknown };
-    return typeof json.exp === "number" ? json.exp * 1000 : null;
-  } catch {
-    return null;
-  }
+  const exp = tokenPayload(getToken())?.exp;
+  return typeof exp === "number" ? exp * 1000 : null;
 }
 
 /**

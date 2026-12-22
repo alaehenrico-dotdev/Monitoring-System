@@ -147,12 +147,28 @@ const CountRow = memo(function CountRow({ product, line, collapsed, revealClass,
 export function AuditorCountPage() {
   // The sheet being counted: the current shift and date, unless one is opened from "My counts". The
   // sheet below is remounted per sheet, so each one loads its own count (and backup) from scratch.
-  const [current] = useState(() => getCurrentShiftAndDate());
+  const [current, setCurrent] = useState(() => getCurrentShiftAndDate());
   const [sheet, setSheet] = useState(current);
-  return <AuditorCountSheet key={`${sheet.date}|${sheet.shift}`} sheet={sheet} isCurrent={sheet.date === current.date && sheet.shift === current.shift} onOpenSheet={(date, shift) => setSheet({ date, shift })} onBackToCurrent={() => setSheet(current)} />;
+  // A phone left open past the shift change (or overnight) must say its sheet is no longer the
+  // current one. Only the notice changes: the sheet itself is never swapped under someone counting.
+  useEffect(() => {
+    const check = () => {
+      const now = getCurrentShiftAndDate();
+      setCurrent((c) => (c.date === now.date && c.shift === now.shift ? c : now));
+    };
+    const timer = window.setInterval(check, CURRENT_SHEET_CHECK_MS);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, []);
+  return <AuditorCountSheet key={`${sheet.date}|${sheet.shift}`} sheet={sheet} isCurrent={sheet.date === current.date && sheet.shift === current.shift} sameDay={sheet.date === current.date} onOpenSheet={(date, shift) => setSheet({ date, shift })} onBackToCurrent={() => setSheet(current)} />;
 }
 
-function AuditorCountSheet({ sheet, isCurrent, onOpenSheet, onBackToCurrent }: { sheet: { date: string; shift: Shift }; isCurrent: boolean; onOpenSheet: (date: string, shift: Shift) => void; onBackToCurrent: () => void }) {
+const CURRENT_SHEET_CHECK_MS = 30_000;
+
+function AuditorCountSheet({ sheet, isCurrent, sameDay, onOpenSheet, onBackToCurrent }: { sheet: { date: string; shift: Shift }; isCurrent: boolean; sameDay: boolean; onOpenSheet: (date: string, shift: Shift) => void; onBackToCurrent: () => void }) {
   const { user } = useAuth();
   const realtimeVersion = useRealtimeVersion();
   const [products, setProducts] = useState<Product[] | null>(null);
@@ -451,9 +467,9 @@ function AuditorCountSheet({ sheet, isCurrent, onOpenSheet, onBackToCurrent }: {
 
       {!isCurrent && (
         <p className="ae-ac-banner ae-ac-banner--attention" role="status">
-          This is an earlier sheet, not today&apos;s.
+          {sameDay ? "This is an earlier shift's sheet, not the current one." : "This is an earlier sheet, not today's."}
           <button type="button" className="ae-rv-who ae-rv-who--btn ae-ac-banner-action" onClick={onBackToCurrent}>
-            Back to today
+            {sameDay ? "Go to the current sheet" : "Back to today"}
           </button>
         </p>
       )}

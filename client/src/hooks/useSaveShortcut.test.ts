@@ -1,5 +1,6 @@
+import { createElement, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { renderHook } from "@testing-library/react";
+import { fireEvent, render, renderHook } from "@testing-library/react";
 import { useSaveShortcut } from "./useSaveShortcut";
 
 function press(init: KeyboardEventInit) {
@@ -39,6 +40,29 @@ describe("useSaveShortcut", () => {
     const event = press({ key: "s", ctrlKey: true });
     expect(onSave).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(false);
+  });
+
+  it("saves the figure still being typed: the cell is committed first, and keeps the focus", () => {
+    const saved: string[] = [];
+    // The way a grid cell works: the text is local until it is left, and the page's own count follows.
+    function Sheet() {
+      const [draft, setDraft] = useState("");
+      const [staged, setStaged] = useState<string | null>(null);
+      useSaveShortcut(() => void (staged !== null && saved.push(staged)), true);
+      return createElement("input", {
+        "data-cell": "1:stockIn",
+        value: draft,
+        onChange: (e: { target: HTMLInputElement }) => setDraft(e.target.value),
+        onBlur: () => setStaged(draft),
+      });
+    }
+    const { container } = render(createElement(Sheet));
+    const cell = container.querySelector("input")!;
+    cell.focus();
+    fireEvent.change(cell, { target: { value: "12" } });
+    press({ key: "s", ctrlKey: true });
+    expect(saved).toEqual(["12"]);
+    expect(document.activeElement).toBe(cell);
   });
 
   it("always calls the latest handler, and stops listening on unmount", () => {

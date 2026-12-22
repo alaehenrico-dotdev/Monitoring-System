@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import type { ButtonHTMLAttributes, CSSProperties, InputHTMLAttributes, KeyboardEvent, MouseEvent, LabelHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 import { colors } from "../theme";
 import { Spinner } from "./Spinner";
@@ -54,15 +55,23 @@ interface NumberCellInputProps {
  * navigation (StockGrid's handleKeyDown moves between cells on those keys),
  * and their unthemed OS styling stands out against the dark cell fill.
  * These replacement buttons only ever run onChange - never onBlur's commit
- * directly - so a click steps the draft value exactly like typing would.
+ * directly - so a click steps the draft value exactly like typing would. The
+ * arrows also show on hover, so a step first puts the focus in the input:
+ * without it there is no blur, and the new figure would never be committed.
  */
 export function NumberCellInput({ value, onChange, onBlur, onFocus, onKeyDown, step = 1, formula = false, className = "", style, onMouseEnter, onMouseLeave, ...rest }: NumberCellInputProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
   function stepBy(delta: number) {
-    onChange(String((Number(value) || 0) + delta));
+    const current = Number(value);
+    inputRef.current?.focus();
+    // A formula still being typed ("4+2") is left alone rather than replaced.
+    if (Number.isNaN(current)) return;
+    onChange(String(Math.max(0, current + delta)));
   }
   return (
     <span className="ae-number-cell" style={style} onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave}>
       <input
+        ref={inputRef}
         className={`ae-input ae-input-cell ${className}`.trim()}
         // A native number input refuses "+", so a formula cell is a text input
         // with the numeric keypad hint instead.

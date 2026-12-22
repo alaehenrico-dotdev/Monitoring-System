@@ -107,6 +107,17 @@ describe("Sidebar - unsaved work warning", () => {
     expect(logout).toHaveBeenCalledTimes(1);
   });
 
+  it("leaves another person's kept edits alone", () => {
+    const parked = `ala-eh-draft-bak:2:${ENTRY_PREFIX}online:2026-10-09:NIGHT`;
+    localStorage.setItem(parked, JSON.stringify({ value: "{}", uid: 2, tab: "parked", at: Date.now() }));
+
+    render(<Sidebar />);
+    fireEvent.click(logOutButton());
+    fireEvent.click(confirmButton());
+
+    expect(localStorage.getItem(parked)).not.toBeNull();
+  });
+
   it("keeps staged edits when the logout is cancelled", () => {
     const key = `${ENTRY_PREFIX}online:2026-10-09:NIGHT`;
     stage(key, [1, 2]);

@@ -45,7 +45,7 @@ export function Sidebar() {
     // so without this they would be waiting in the grid for whoever logs in
     // next on this browser, under their name. The user has just been told
     // these will be discarded, so discard them.
-    clearAllPendingEntryState();
+    clearAllPendingEntryState(user?.id);
     setPendingLogout(null);
     close();
     logout();

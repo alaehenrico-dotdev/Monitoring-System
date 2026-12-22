@@ -1,5 +1,5 @@
 import { useBusyAction } from "../hooks/useBusyAction";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { rememberSheet, resumeSheet } from "../utils/sheetView";
 import { StockGrid, type GridRow } from "../components/StockGrid";
 import { getOfflineGrid, saveOfflineEntry } from "../api/offlineStock";
@@ -295,6 +295,7 @@ export function OfflineEntryPage() {
     addColumns,
     removeColumns,
     markSaved,
+    restoreRemoved,
     commitExtraCell,
     withExtraTotals,
     buildSavePayload,
@@ -415,7 +416,9 @@ export function OfflineEntryPage() {
     return () => {
       cancelled = true;
     };
-  }, [date, shift, realtimeVersion, reconnects]);
+    // Not on every realtime change: it is a whole second grid, read only to say at
+    // a glance (on opening the sheet, a reconnect or Refresh) that it has entries.
+  }, [date, shift, reconnects, refreshTick]);
   // A past date entered under the other shift opens on that shift, not on an
   // empty-looking sheet (see the hook for when it does and doesn't act).
   useShiftWithSavedData({ date, shift, rows, otherShiftSaved: otherShiftCount, hasPending: pendingCount > 0, setShift });
@@ -493,7 +496,31 @@ export function OfflineEntryPage() {
   // for however many cells they've touched. Returns whether every staged
   // change actually saved - handlePrintConfirm (below) needs that to know
   // whether it's safe to let a "Save & Print" through.
+  //
+  // One save at a time: a second click while the checks below are still running
+  // would send every product twice and report the second pass as failed.
+  const saveAction = useBusyAction();
+  // The sheet on screen now, for a save that began on another one.
+  const sheetRef = useRef("");
+  useEffect(() => {
+    sheetRef.current = `${date}:${shift}`;
+  });
   async function handleSaveAll(): Promise<boolean> {
+    const saved = await saveAction.run(async () => {
+      // Covers the page from the start, so nothing typed during the checks is
+      // left out of the save (and then dropped by it).
+      setSavePercent(0);
+      setSaving(true);
+      try {
+        return await saveStaged();
+      } finally {
+        setSaving(false);
+      }
+    });
+    return saved ?? false;
+  }
+
+  async function saveStaged(): Promise<boolean> {
     setError(null);
     setSaveFailed(false);
     // Column names still being typed are saved with the sheet.
@@ -512,6 +539,8 @@ export function OfflineEntryPage() {
     // overwriting someone else's newer value.
     try {
       const fresh = (await getOfflineGrid(date, shift)) as unknown as GridRow[];
+      // The date or shift changed meanwhile: these rows and edits are not the ones on screen.
+      if (sheetRef.current !== `${date}:${shift}`) return false;
       setRows(fresh);
       if (detectConflicts(fresh, pending, baselines).length > 0) {
         setShowPreview(false);
@@ -526,8 +555,6 @@ export function OfflineEntryPage() {
       setSaveFailed(true);
       return false;
     }
-    setSaving(true);
-    setSavePercent(0);
     // Close the Preview dialog now rather than after the loop below: it's
     // built on Modal, whose border keeps sweeping the whole time it's
     // mounted (Modal.tsx's ae-modal-border-sweep), so leaving it open for
@@ -604,7 +631,6 @@ export function OfflineEntryPage() {
       }
       setSavePercent(Math.round(((i + 1) / entries.length) * 100));
     }
-    setSaving(false);
     // The change-log cache is keyed per saved row and never expires on its
     // own, so without this a cell's hover tooltip and "View history" popover
     // would keep showing the state from before this save - i.e. never show
@@ -642,6 +668,7 @@ export function OfflineEntryPage() {
   // runs.
   function handleClearAll() {
     clearAll();
+    restoreRemoved();
     setShowClearConfirm(false);
   }
 

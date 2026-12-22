@@ -6,6 +6,8 @@ import type { Shift } from "../types";
 import { extraColumnKey, parseExtraColumnKey } from "./useExtraColumns";
 import { isWholeDayMode } from "../utils/shift";
 
+const tidyName = (name: string | undefined) => (name ?? "").trim().replace(/\s+/g, " ");
+
 /**
  * The names typed into added ("+1") column headers, saved on the server per
  * sheet (location + date + shift) so they are the same on every PC and are
@@ -24,9 +26,22 @@ export function useExtraLabels(
   // save can be rolled back.
   const saved = useRef<Record<string, string>>({});
   const live = useRef(names);
+  // Names typed here and not saved yet. Only these survive a refetch and only
+  // these are written by `flush`: any other difference from the server is
+  // somebody else's rename, or a Morning name shown on the whole-day sheet.
+  const dirty = useRef(new Set<string>());
+  // The sheet on screen now, so a save that settles after moving to another one
+  // leaves that one's names alone.
+  const sheet = `${location}:${date}:${shift}`;
+  const sheetRef = useRef(sheet);
   useLayoutEffect(() => {
     live.current = names;
+    sheetRef.current = sheet;
   });
+  useEffect(() => {
+    const typed = dirty.current;
+    return () => typed.clear();
+  }, [sheet]);
   const realtimeVersion = useRealtimeVersion();
 
   useEffect(() => {
@@ -52,7 +67,7 @@ export function useExtraLabels(
         // Keep a name that is being typed right now over the refetched one.
         setNames((prev) => {
           const next = { ...shown };
-          for (const [k, v] of Object.entries(prev)) if (v !== (saved.current[k] ?? "")) next[k] = v;
+          for (const [k, v] of Object.entries(prev)) if (dirty.current.has(k)) next[k] = v;
           return next;
         });
       })
@@ -67,31 +82,42 @@ export function useExtraLabels(
   }, [location, date, shift, realtimeVersion]);
 
   // A different sheet starts from its own names.
-  useResetOnKeyChange(`${location}:${date}:${shift}`, () => setNames({}));
+  useResetOnKeyChange(sheet, () => setNames({}));
 
   const change = useCallback((key: string, value: string) => {
+    dirty.current.add(key);
     setNames((n) => ({ ...n, [key]: value }));
   }, []);
 
   const commit = useCallback(
     (key: string) => {
       const parsed = parseExtraColumnKey(key);
-      if (!parsed) return;
-      const value = (live.current[key] ?? "").trim().replace(/\s+/g, " ");
-      if (value === (saved.current[key] ?? "")) return;
+      if (!parsed || !dirty.current.has(key)) return;
+      const value = tidyName(live.current[key]);
+      if (value === (saved.current[key] ?? "")) {
+        dirty.current.delete(key);
+        return;
+      }
       saveExtraLabel({ location, date, shift, columnKey: parsed.mainKey, slotIndex: parsed.slot, label: value })
         .then(() => {
+          if (sheetRef.current !== sheet) return;
           if (value) saved.current[key] = value;
           else delete saved.current[key];
+          // Typed on since: that newer name is still to be saved.
+          if (tidyName(live.current[key]) !== value) return;
+          dirty.current.delete(key);
           setNames((n) => (n[key] === value ? n : { ...n, [key]: value }));
         })
         .catch((e: unknown) => {
-          const back = saved.current[key] ?? "";
-          setNames((n) => ({ ...n, [key]: back }));
+          if (sheetRef.current === sheet) {
+            const back = saved.current[key] ?? "";
+            dirty.current.delete(key);
+            setNames((n) => ({ ...n, [key]: back }));
+          }
           onError(e instanceof Error ? e.message : "Could not save the column name");
         });
     },
-    [location, date, shift, onError],
+    [location, date, shift, sheet, onError],
   );
 
   /// Saves every name typed but not yet committed. A name is committed when its
@@ -99,35 +125,38 @@ export function useExtraLabels(
   /// focus) while the cursor is still in a header, so no typed name is left
   /// behind. Resolves once every save has settled.
   const flush = useCallback(async () => {
-    for (const key of Object.keys(live.current)) {
+    // Read up front: the names on screen may be another sheet's after the first await.
+    const typed = [...dirty.current].map((key) => ({ key, value: tidyName(live.current[key]) }));
+    for (const { key, value } of typed) {
       const parsed = parseExtraColumnKey(key);
-      if (!parsed) continue;
-      const value = (live.current[key] ?? "").trim().replace(/\s+/g, " ");
-      if (value === (saved.current[key] ?? "")) continue;
+      if (!parsed || (sheetRef.current === sheet && value === (saved.current[key] ?? ""))) continue;
       try {
         await saveExtraLabel({ location, date, shift, columnKey: parsed.mainKey, slotIndex: parsed.slot, label: value });
+        if (sheetRef.current !== sheet) continue;
         if (value) saved.current[key] = value;
         else delete saved.current[key];
+        if (tidyName(live.current[key]) === value) dirty.current.delete(key);
       } catch (e) {
         onError(e instanceof Error ? e.message : "Could not save the column name");
       }
     }
-  }, [location, date, shift, onError]);
+  }, [location, date, shift, sheet, onError]);
 
   /// The column was deleted: its name goes with it, so a column added later in
   /// the same slot does not inherit it.
   const clear = useCallback(
     (key: string) => {
+      dirty.current.delete(key);
       setNames(({ [key]: _gone, ...rest }) => rest);
       const parsed = parseExtraColumnKey(key);
       if (!parsed || !(key in saved.current)) return;
       saveExtraLabel({ location, date, shift, columnKey: parsed.mainKey, slotIndex: parsed.slot, label: "" })
         .then(() => {
-          delete saved.current[key];
+          if (sheetRef.current === sheet) delete saved.current[key];
         })
         .catch((e: unknown) => onError(e instanceof Error ? e.message : "Could not clear the column name"));
     },
-    [location, date, shift, onError],
+    [location, date, shift, sheet, onError],
   );
 
   return { names, change, commit, clear, flush };

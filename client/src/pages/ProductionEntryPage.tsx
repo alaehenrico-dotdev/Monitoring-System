@@ -9,6 +9,7 @@ import {
   type RoleEntryStatus,
 } from "../api/roleEntries";
 import type { Product } from "../types";
+import { useOptionalAuth } from "../context/AuthContext";
 import { useRealtimeVersion } from "../context/RealtimeContext";
 import { PageHeader } from "../components/PageHeader";
 import { BarButton, PageToolbar } from "../components/PageToolbar";
@@ -24,6 +25,7 @@ import { useCategoryReveal } from "../hooks/useCategoryReveal";
 import { useBusyAction } from "../hooks/useBusyAction";
 import { QTY_PATTERN, parseQty } from "../utils/auditorDraft";
 import { formatDateDisplay, formatDateLong } from "../utils/dateFormat";
+import { loadProductionDraft, productionDraftKey, saveProductionDraft } from "../utils/productionDraft";
 import { getCurrentShiftAndDate, isWholeDayMode, SHIFT_LABELS, SHIFT_SHORT_LABELS } from "../utils/shift";
 import { colors } from "../theme";
 import "../styles/auditor-count.css";
@@ -127,7 +129,10 @@ export function ProductionEntryPage() {
   const [location, setLocation] = useState<RoleEntryLocation>("ONLINE");
   const [category, setCategory] = useState("");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const [draft, setDraft] = useState<Record<string, string>>({});
+  const userId = useOptionalAuth()?.user?.id;
+  const storageKey = userId === undefined ? null : productionDraftKey(userId, date, shift);
+  const [kept] = useState(() => loadProductionDraft(storageKey));
+  const [draft, setDraft] = useState<Record<string, string>>(kept.draft);
   const reveal = useCategoryReveal();
   const saving = useBusyAction();
   const tableRef = useRef<HTMLTableElement>(null);
@@ -135,7 +140,12 @@ export function ProductionEntryPage() {
   /// The batch id of each box's unconfirmed save. Kept when a save fails (a timeout may still have
   /// gone through, so trying again must be the same batch), dropped once it is saved - the next
   /// amount typed in that box is a new batch.
-  const batchIds = useRef<Record<string, string>>({});
+  const batchIds = useRef<Record<string, string>>(kept.batchIds);
+  const draftRef = useRef(draft);
+  useEffect(() => {
+    draftRef.current = draft;
+    saveProductionDraft(storageKey, { draft, batchIds: batchIds.current });
+  }, [storageKey, draft]);
 
   useEffect(() => {
     let cancelled = false;
@@ -190,7 +200,7 @@ export function ProductionEntryPage() {
     return v !== null && v > 0;
   };
   const filledAll = (products ?? []).flatMap((p) =>
-    (["ONLINE", "OFFLINE"] as const).filter((loc) => filled(loc, p.id)).map((loc) => ({ product: p, location: loc, qty: Number(draft[keyOf(loc, p.id)]) })),
+    (["ONLINE", "OFFLINE"] as const).filter((loc) => filled(loc, p.id)).map((loc) => ({ product: p, location: loc, typed: draft[keyOf(loc, p.id)], qty: Number(draft[keyOf(loc, p.id)]) })),
   );
   const filledHere = filledAll.filter((f) => f.location === location).length;
 
@@ -222,13 +232,17 @@ export function ProductionEntryPage() {
       for (const f of batch) {
         const k = keyOf(f.location, f.product.id);
         const batchId = (batchIds.current[k] ??= newBatchId());
+        // Written down before it is sent, so a reload mid-save still retries the same batch.
+        saveProductionDraft(storageKey, { draft: draftRef.current, batchIds: batchIds.current });
         try {
           await addRoleEntry({ location: f.location, productId: f.product.id, quantity: f.qty, date, shift, batchId });
           delete batchIds.current[k];
           saved += 1;
           setDraft((d) => {
+            // Typed over while this was saving: the new amount is a batch of its own.
+            if (d[k] !== f.typed) return d;
             const next = { ...d };
-            delete next[keyOf(f.location, f.product.id)];
+            delete next[k];
             return next;
           });
         } catch (e) {

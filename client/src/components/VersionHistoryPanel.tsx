@@ -19,6 +19,7 @@ import { shiftWithWord } from "../utils/shift";
 import { Spinner } from "./Spinner";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { useBusyAction } from "../hooks/useBusyAction";
+import { useCloseOnEscape } from "../utils/closeOnEscape";
 
 type Tab = "versions" | "publishes";
 
@@ -73,13 +74,7 @@ export function VersionHistoryPanel({
   const [notice, setNotice] = useState<string | null>(null);
   const restore = useBusyAction();
 
-  useEffect(() => {
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+  useCloseOnEscape(onClose);
 
   useEffect(() => {
     let live = true;

@@ -18,6 +18,8 @@ import {
   getToken,
   setToken,
   setUnauthorizedHandler,
+  TOKEN_KEY,
+  tokenPayload,
 } from "../api/http";
 import type { AuthUser } from "../types";
 import { parkDraftsForLogout, restoreDraftBackup } from "../utils/draftBackup";
@@ -69,6 +71,12 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+/// The user a session token belongs to, or null if it cannot be read.
+function tokenUserId(token: string): number | null {
+  const id = tokenPayload(token)?.id;
+  return typeof id === "number" ? id : null;
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -141,6 +149,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setUnauthorizedHandler(null);
   }, []);
 
+  // The token is shared by every tab of this browser. When another tab signs in as somebody else,
+  // this one must stop at once: its page still shows the first person, but its saves would go out
+  // under the second. Their edits are parked for them. The new token is left alone - it is the
+  // other tab's session.
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId === undefined) return;
+    let cancelled = false;
+    function leaveIfNot(nextId: number) {
+      if (cancelled || userId === undefined || nextId === userId) return;
+      parkDraftsForLogout(userId);
+      setUser(null);
+      setSessionExpired(false);
+      setSessionError("Someone else signed in on this computer in another tab. Sign in again to continue here - your unsaved edits were kept.");
+    }
+    function onStorage(e: StorageEvent) {
+      if (e.key !== TOKEN_KEY || !e.newValue) return;
+      const nextId = tokenUserId(e.newValue);
+      if (nextId !== null) leaveIfNot(nextId);
+      else getMe().then((u) => leaveIfNot(u.id)).catch(() => {});
+    }
+    window.addEventListener("storage", onStorage);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [userId]);
+
   /// Stores the token and loads the full profile (/auth/me carries the account-security
   /// flags the login response does not). A profile that cannot be read leaves no session.
   async function startSession(token: string) {
@@ -185,6 +221,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   function logout() {
+    // Any edits still staged here (a sign-out that never asked about them) are kept for this
+    // person, not left in the tab for whoever signs in next. The sidebar's Log out has already
+    // asked, and discarded them, by now.
+    if (user) parkDraftsForLogout(user.id);
     // Signing out on purpose also ends alert notifications on this browser (an expired session does not).
     void clearNotificationsOnSignOut();
     setToken(null);

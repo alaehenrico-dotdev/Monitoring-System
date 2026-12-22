@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.11.2 - 2026-12-22
+
+**Upgrading a running server:** run the normal deploy. No migrations and no new settings.
+
+### Fixed
+- **Unsaved edits belong to the person who typed them.** Someone else signing in on the same PC, in the same or another tab, can no longer see, save or erase them.
+- **Save sends everything once,** also after a double click, and the save shortcut includes the figure still being typed.
+- Added columns and their names stay with their own sheet, and move along when edits are carried to another date.
+- A pasted figure replaces what was half-typed in the cell; the arrows on a number cell save their change.
+- Production entry keeps its amounts after a reload and never saves one batch twice.
+- Esc closes only the top dialog, and scrolling inside a cell's history no longer closes it.
+- An auditor's phone left open past the shift change says its sheet is no longer the current one.
+
 ## 2.11.1 - 2026-12-22
 
 **Upgrading a running server:** run the normal deploy. No migrations and no new settings. When Nginx is used, run `sudo nginx -t` and reload it: its config has a new block for Google Drive uploads.

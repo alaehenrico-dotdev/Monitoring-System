@@ -306,4 +306,65 @@ describe("useGridExtraColumns", () => {
     rerender({ storageKey: "a", rows: saved });
     expect(result.current.extras.stockIn).toEqual([1, 2]);
   });
+
+  describe("a saved column deleted but not saved yet", () => {
+    const saved: GridRow[] = rows().map((r) => ({ ...r, entry: { ...r.entry, stockIn__x1: 6 } }));
+    const base = {
+      pending: {} as PendingByProduct,
+      stageMany: vi.fn(),
+      getSavedValue: (id: number, key: string) => Number(saved.find((r) => r.product.id === id)?.entry[key] ?? 0),
+      columns,
+    };
+    const open = () =>
+      renderHook((p: { storageKey: string; rows: GridRow[] | null }) => useGridExtraColumns({ ...base, ...p }), {
+        initialProps: { storageKey: "a", rows: saved as GridRow[] | null },
+      });
+
+    it("stays deleted on its own sheet, and never touches the same column on another", () => {
+      const { result, rerender } = open();
+      act(() => result.current.removeColumns("stockIn", [1]));
+      expect(result.current.buildSavePayload(1)).toEqual({ extras: [], clearExtraColumns: ["stockIn"] });
+
+      rerender({ storageKey: "b", rows: null });
+      rerender({ storageKey: "b", rows: saved });
+      expect(result.current.extras.stockIn).toEqual([1]);
+      expect(result.current.buildSavePayload(1)).toEqual({
+        extras: [{ columnKey: "stockIn", slotIndex: 1, amount: 6 }],
+        clearExtraColumns: [],
+      });
+
+      // Saving the other sheet does not forget this one's deletion.
+      act(() => result.current.markSaved());
+      rerender({ storageKey: "a", rows: null });
+      rerender({ storageKey: "a", rows: saved });
+      expect(result.current.extras.stockIn).toBeUndefined();
+      expect(result.current.buildSavePayload(1).clearExtraColumns).toEqual(["stockIn"]);
+    });
+
+    it("comes back when the edits are discarded", () => {
+      const { result } = open();
+      act(() => result.current.removeColumns("stockIn", [1]));
+      act(() => result.current.restoreRemoved());
+      expect(result.current.extras.stockIn).toEqual([1]);
+      expect(result.current.buildSavePayload(1).clearExtraColumns).toEqual([]);
+    });
+  });
+
+  it("sends a product's total as the first added amount when it has none of its own", () => {
+    // Otherwise the server adds up empty columns and stores 0 over a real figure.
+    sessionStorage.setItem("carried", JSON.stringify({ stockIn: [1, 2] }));
+    const data = rows();
+    const { result } = renderHook(() =>
+      useGridExtraColumns({
+        storageKey: "carried",
+        rows: data,
+        pending: { 2: { stockIn__x1: 3, stockIn__x2: 4, stockIn: 7 } },
+        stageMany: vi.fn(),
+        getSavedValue: (id, key) => Number(data.find((r) => r.product.id === id)?.entry[key] ?? 0),
+        columns,
+      }),
+    );
+    expect(result.current.buildSavePayload(1).extras.map((e) => e.amount)).toEqual([6, 0]);
+    expect(result.current.buildSavePayload(2).extras.map((e) => e.amount)).toEqual([3, 4]);
+  });
 });
