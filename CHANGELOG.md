@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.11.6 - 2026-12-22
+
+**Upgrading a running server:** run the normal deploy. No migrations and no new settings.
+
+### Changed
+- Saved cells pulse twice and then keep a steady gold glow, instead of pulsing until they are edited again.
+- The background emblem and the logo's still picture are smaller files (633 KB down to 300 KB together).
+
 ## 2.11.5 - 2026-12-22
 
 **Upgrading a running server:** run the normal deploy. No migrations and no new settings.

@@ -1059,8 +1059,9 @@ table input[type="number"] {
   box-shadow: none;
 }
 
-/* Saved cell: a staged edit that has just been saved - glowing gold until the
-   cell is edited again. */
+/* Saved cell: a staged edit that has just been saved - gold until the cell is
+   edited again. It pulses twice, then keeps a steady glow: an endless pulse on every
+   saved cell of a sheet repaints without a break and slows older PCs. */
 .ae-input-cell.ae-input-cell--saved,
 .ae-input-cell.ae-input-cell--saved:hover:not(:disabled):not(:focus),
 .ae-input-cell.ae-input-cell--saved:focus {
@@ -1068,7 +1069,7 @@ table input[type="number"] {
   color: var(--ae-input-cell-saved-text);
   border-color: var(--ae-input-cell-saved-border);
   box-shadow: 0 0 8px 1px var(--ae-input-cell-saved-glow);
-  animation: ae-saved-glow 2.4s ease-in-out infinite;
+  animation: ae-saved-glow 2.4s ease-in-out 2;
 }
 @keyframes ae-saved-glow {
   50% {
