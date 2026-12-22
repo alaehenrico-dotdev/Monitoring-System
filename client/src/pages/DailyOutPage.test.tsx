@@ -58,6 +58,17 @@ describe("DailyOutPage", () => {
     expect(document.querySelector(".ae-fl-chart")).not.toBeNull();
   });
 
+  it("keeps the table when the date already shown is picked again", async () => {
+    open();
+    await screen.findByText(/13 days with entries/);
+    const trigger = screen.getByRole("button", { name: /^Date: / });
+    const shown = trigger.getAttribute("aria-label")!.replace("Date: ", "");
+    fireEvent.click(trigger);
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: shown }));
+    expect(screen.getByText(/13 days with entries/)).toBeTruthy();
+    expect(api.getDailyOut).toHaveBeenCalledTimes(1);
+  });
+
   it("uses the same date stepper as the other pages, ending the window on the chosen day", async () => {
     open();
     await screen.findByText(/13 days with entries/);

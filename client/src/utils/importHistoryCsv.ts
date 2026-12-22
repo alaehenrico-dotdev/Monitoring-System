@@ -1,5 +1,5 @@
 import type { ImportBatchSummary } from "../api/importBatches";
-import { toCsv } from "./csv";
+import { safeCell, toCsv } from "./csv";
 
 const SHIFT_LABEL = { MORNING: "Morning", NIGHT: "Night" } as const;
 
@@ -10,16 +10,15 @@ const HEADERS = ["File", "Entry date", "Shift", "Location", "Rows", "Imported by
 /// parse in a spreadsheet; a text cell starting with = + - @ is prefixed with
 /// an apostrophe so a hostile file name can't run as a formula.
 export function importHistoryCsv(batches: ImportBatchSummary[]): string {
-  const safe = (v: string) => (/^[=+\-@]/.test(v) ? `'${v}` : v);
   return toCsv(
     HEADERS,
     batches.map((b) => [
-      safe(b.fileName),
+      safeCell(b.fileName),
       b.entryDate.slice(0, 10),
       SHIFT_LABEL[b.shift] ?? b.shift,
       b.location,
       b.rowCount,
-      safe(b.importedBy?.name ?? ""),
+      safeCell(b.importedBy?.name ?? ""),
       b.importedAt,
     ]),
   );

@@ -10,6 +10,7 @@
  * written with the "stored" method (no compression) - these files are small.
  */
 import { copyExportToDrive } from "./driveCopy";
+import { saveBlob } from "./saveBlob";
 import type { PdfCell, PdfCellObject, PdfDocumentSpec, PdfSection, PdfTone } from "./pdfTables";
 
 // ---- Palette (same values as tablePdf.ts, as ARGB hex) ----
@@ -443,13 +444,6 @@ export function xlsxFileName(pdfName: string): string {
 export function downloadTableXlsx(spec: PdfDocumentSpec): void {
   const filename = xlsxFileName(spec.filename);
   const blob = new Blob([buildTableXlsx(spec) as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  saveBlob(blob, filename);
   if (spec.driveCopy !== false) copyExportToDrive(filename, blob);
 }

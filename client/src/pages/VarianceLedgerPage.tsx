@@ -95,10 +95,18 @@ export function VarianceLedgerPage() {
     [ledger, scope, query],
   );
 
-  function changeFilters(apply: () => void) {
+  // Back to the skeleton only for a real change: the effect above does not fetch
+  // again for the same filters, so clearing the rows then would leave it there.
+  function changeFilters(next: { from?: string; to?: string; location?: string }) {
+    const f = next.from ?? from;
+    const t = next.to ?? to;
+    const loc = next.location ?? location;
+    if (f === from && t === to && loc === location) return;
     setCounts(null);
     setOpen(null);
-    apply();
+    setFrom(f);
+    setTo(t);
+    setLocation(loc);
   }
 
   return (
@@ -111,7 +119,7 @@ export function VarianceLedgerPage() {
           activeFilters={(query.trim() !== "" ? 1 : 0) + (location !== "" ? 1 : 0)}
           onClearFilters={() => {
             setQuery("");
-            changeFilters(() => setLocation(""));
+            changeFilters({ location: "" });
           }}
           label="Variance ledger"
           menus={[
@@ -162,7 +170,7 @@ export function VarianceLedgerPage() {
                   className="ae-fit"
                   aria-label="Location"
                   value={location}
-                  onChange={(v) => changeFilters(() => setLocation(v))}
+                  onChange={(v) => changeFilters({ location: v })}
                   options={[
                     { value: "", label: "Online + Offline" },
                     { value: "ONLINE", label: "Online" },
@@ -175,12 +183,7 @@ export function VarianceLedgerPage() {
                 aria-label="Date range"
                 from={from}
                 to={to}
-                onChange={(f, t) =>
-                  changeFilters(() => {
-                    setFrom(f);
-                    setTo(t);
-                  })
-                }
+                onChange={(f, t) => changeFilters({ from: f, to: t })}
               />
             </>
           }

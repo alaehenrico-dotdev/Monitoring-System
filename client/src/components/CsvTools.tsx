@@ -24,6 +24,7 @@ import {
   unmatchedColumns,
   type ImportableColumn,
 } from "../utils/importMatch";
+import { parsePastedCell } from "../utils/gridPaste";
 import { downloadExcel, toExcelTable } from "../utils/excel";
 import { downloadTablePdf } from "../utils/tablePdf";
 import { pdfFileName, stockGridSection } from "../utils/pdfTables";
@@ -94,9 +95,19 @@ interface UnmatchedImportRow {
   rawLineIndex: number;
 }
 
+/// A cell that has something in it, but not a figure that can be imported
+/// ("12 pcs", "#N/A", a negative count). Listed in the Review modal, so it is
+/// never mistaken for a row that simply did not change.
+interface UnreadableCell {
+  productName: string;
+  label: string;
+  text: string;
+}
+
 interface ImportReview {
   matchedRows: MatchedImportRow[];
   unmatchedRows: UnmatchedImportRow[];
+  unreadable: UnreadableCell[];
   /// Labels of columns this grid reads on import that weren't found
   /// anywhere in this file's header row at all (see unmatchedColumns) -
   /// distinct from a column that matched but had a blank cell for one row.
@@ -130,10 +141,12 @@ interface ImportBatch {
   importedAt: number;
   /// productId -> key -> what Save changed it from/to, exactly as staged -
   /// used both to revert (oldValue) and to check nothing's touched the cell
-  /// since (newValue, compared against getPendingValue).
+  /// since (newValue, compared against getPendingValue). oldValue is the figure
+  /// typed before the import if there was one, else the saved one, and "" for a
+  /// cell that had neither: reverting it to 0 would record a count nobody made.
   entries: Record<
     number,
-    Record<string, { oldValue: number; newValue: number }>
+    Record<string, { oldValue: number | ""; newValue: number }>
   >;
 }
 
@@ -191,11 +204,15 @@ interface CsvToolsProps {
   /// either Save commits it (tagging the server write) or something else
   /// changes that exact cell first (which un-attributes it - see each
   /// page's own handleCommit/onChange).
-  onImportRow: (
+  ///
+  /// A value is "" only from "Undo Import", for a cell that was empty before
+  /// the import: stage it as empty. (Written as a method, not a property, so a
+  /// page whose handler is typed for numbers only still fits.)
+  onImportRow(
     productId: number,
-    values: Record<string, number>,
+    values: Record<string, number | "">,
     batchId?: number,
-  ) => Promise<void>;
+  ): Promise<void>;
   /// Whatever the caller's own pending-changes state currently has staged
   /// for this exact cell, or undefined if nothing is - CsvTools has no
   /// direct access to that state itself. Used only by "Undo Import" to
@@ -587,25 +604,35 @@ export const CsvTools = forwardRef<CsvToolsHandle, CsvToolsProps>(
     /// skipped normally, or read as 0 when blankAsZero is set (Manual Count).
     /// With blankAsZero an unset current value (null/blank, "not counted yet")
     /// always differs from an imported 0, so the zero is really staged.
+    /// Figures are read the way a pasted cell is ("1,234" is 1234); what cannot
+    /// be read goes to `unreadable`.
     function diffImportLine(
       line: string[],
       columnIndexes: { key: string; idx: number }[],
+      product: Product,
       entry: Record<string, unknown>,
-    ): Record<string, number> {
+    ): { changes: Record<string, number>; unreadable: UnreadableCell[] } {
       const changes: Record<string, number> = {};
+      const unreadable: UnreadableCell[] = [];
       for (const { key, idx } of columnIndexes) {
-        const raw = line[idx];
-        const blank = raw === undefined || raw.trim() === "";
-        if (blank && !blankAsZero) continue;
-        const parsed = blank ? 0 : Number(raw);
-        if (Number.isNaN(parsed)) continue;
+        const cell = parsePastedCell(line[idx] ?? "");
+        if (cell.kind === "blank" && !blankAsZero) continue;
+        if (cell.kind === "invalid") {
+          unreadable.push({
+            productName: product.name,
+            label: columns.find((c) => c.key === key)?.label ?? key,
+            text: line[idx].trim(),
+          });
+          continue;
+        }
+        const parsed = cell.kind === "blank" ? 0 : cell.value;
         const cur = entry[key];
         const unset = cur === null || cur === undefined || cur === "";
         const differs =
           blankAsZero && unset ? true : parsed !== Number(cur ?? 0);
         if (differs) changes[key] = parsed;
       }
-      return changes;
+      return { changes, unreadable };
     }
 
     /// Whether any imported cell of this line is blank (and so read as 0).
@@ -691,6 +718,7 @@ export const CsvTools = forwardRef<CsvToolsHandle, CsvToolsProps>(
 
         const matchedRows: MatchedImportRow[] = [];
         const unmatchedRows: UnmatchedImportRow[] = [];
+        const unreadable: UnreadableCell[] = [];
         let unchanged = 0;
         // Some monthly reports (see Section 8.1) have no Category column at
         // all - instead a category shows up as its own row (e.g.
@@ -759,9 +787,15 @@ export const CsvTools = forwardRef<CsvToolsHandle, CsvToolsProps>(
           // re-import) otherwise resubmits every unchanged "0" as a real edit -
           // 60+ redundant writes (and change-log entries) for what's really a
           // one-cell correction.
-          const changes = diffImportLine(line, columnIndexes, match.entry);
+          const { changes, unreadable: bad } = diffImportLine(
+            line,
+            columnIndexes,
+            match.product,
+            match.entry,
+          );
+          unreadable.push(...bad);
           if (Object.keys(changes).length === 0) {
-            unchanged++;
+            if (bad.length === 0) unchanged++;
             continue;
           }
 
@@ -790,6 +824,7 @@ export const CsvTools = forwardRef<CsvToolsHandle, CsvToolsProps>(
         setImportReview({
           matchedRows,
           unmatchedRows,
+          unreadable,
           missingColumns: missingColumns.map((c) => c.label),
           skippedOtherSection,
           sheetProducts:
@@ -867,9 +902,10 @@ export const CsvTools = forwardRef<CsvToolsHandle, CsvToolsProps>(
       if (!context || !line) return;
 
       const currentRow = rows.find((r) => r.product.id === product.id);
-      const changes = diffImportLine(
+      const { changes, unreadable: bad } = diffImportLine(
         line,
         context.columnIndexes,
+        product,
         currentRow?.entry ?? {},
       );
 
@@ -891,7 +927,12 @@ export const CsvTools = forwardRef<CsvToolsHandle, CsvToolsProps>(
               },
             ]
           : prev.matchedRows;
-        return { ...prev, matchedRows, unmatchedRows };
+        return {
+          ...prev,
+          matchedRows,
+          unmatchedRows,
+          unreadable: [...prev.unreadable, ...bad],
+        };
       });
     }
 
@@ -900,11 +941,11 @@ export const CsvTools = forwardRef<CsvToolsHandle, CsvToolsProps>(
     /// now starts/advances/finishes (see handleImportFile, which no longer
     /// touches it at all - parsing is purely local and instant). Also the
     /// point that captures lastImportBatch: the old value for each changed
-    /// cell, resolved from `rows` the exact same way the review modal's own
-    /// diff already does, since that's the only "what did this actually
-    /// change from" this component ever has - a fresh recompute here, not a
-    /// carry-over from MatchedImportRow (which only ever needed the new
-    /// values) or the modal's own render (which never persists what it drew).
+    /// cell - the figure staged before this import (getPendingValue, still the
+    /// one from before the click), else the saved one from `rows` - a fresh
+    /// recompute here, not a carry-over from MatchedImportRow (which only ever
+    /// needed the new values) or the modal's own render (which never persists
+    /// what it drew).
     async function handleConfirmImport() {
       if (!importReview || importReview.matchedRows.length === 0) return;
       setSavingImport(true);
@@ -939,11 +980,13 @@ export const CsvTools = forwardRef<CsvToolsHandle, CsvToolsProps>(
           else await onImportRow(row.productId, row.changes);
 
           const priorRow = rows.find((r) => r.product.id === row.productId);
-          const fields: Record<string, { oldValue: number; newValue: number }> =
-            {};
+          const fields: ImportBatch["entries"][number] = {};
           for (const [key, newValue] of Object.entries(row.changes)) {
+            const saved = priorRow?.entry[key] ?? "";
             fields[key] = {
-              oldValue: Number(priorRow?.entry[key] ?? 0),
+              oldValue:
+                getPendingValue(row.productId, key) ??
+                (saved === "" ? "" : Number(saved)),
               newValue,
             };
           }
@@ -1385,6 +1428,26 @@ export const CsvTools = forwardRef<CsvToolsHandle, CsvToolsProps>(
                   })),
               )}
             />
+            {importReview.unreadable.length > 0 && (
+              <div
+                role="alert"
+                style={{
+                  margin: "12px 0 0",
+                  fontSize: "calc(12.5px * var(--ae-fs, 1))",
+                  color: colors.warningText,
+                }}
+              >
+                <strong>
+                  Not read, left unchanged ({importReview.unreadable.length}):
+                </strong>{" "}
+                {importReview.unreadable
+                  .slice(0, 6)
+                  .map((c) => `${c.productName} (${c.label}: "${c.text}")`)
+                  .join(", ")}
+                {importReview.unreadable.length > 6 ? ", …" : ""}. A figure has
+                to be a plain number, 0 or more.
+              </div>
+            )}
             {importReview.matchedRows.some((r) => r.warning) && (
               <div style={{ marginTop: 14 }}>
                 {/* Advisory only (see validateImport's own doc comment) -

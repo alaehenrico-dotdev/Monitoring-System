@@ -1,5 +1,5 @@
 import type { PeriodMonitoring, PeriodTotals } from "../api/periodMonitoring";
-import { toCsv } from "./csv";
+import { safeCell, toCsv } from "./csv";
 import { formatDateDisplay } from "./dateFormat";
 
 export type PeriodKind = "week" | "month";
@@ -59,7 +59,7 @@ export function periodCsv(data: PeriodMonitoring): string {
   return toCsv(
     ["Category", "SKU", "Product", "Unit", "Online Out", "Offline Out", "Total Out", "Backloads", "RTS", "Production In", "Net Variance", "Absolute Variance"],
     [
-      ...data.products.map((p) => [p.category, p.sku ?? "", p.name, p.unit, p.onlineOut, p.offlineOut, p.totalOut, p.backloads, p.rts, p.productionIn, p.netVariance, p.absVariance]),
+      ...data.products.map((p) => [safeCell(p.category), safeCell(p.sku ?? ""), safeCell(p.name), safeCell(p.unit), p.onlineOut, p.offlineOut, p.totalOut, p.backloads, p.rts, p.productionIn, p.netVariance, p.absVariance]),
       ["", "", "TOTAL", "", t.onlineOut, t.offlineOut, t.totalOut, t.backloads, t.rts, t.productionIn, t.netVariance, t.absVariance],
     ],
   );

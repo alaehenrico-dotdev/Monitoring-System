@@ -82,6 +82,16 @@ describe("VarianceLedgerPage", () => {
     expect(await screen.findByText(/No manual counts were saved in this period/)).toBeTruthy();
   });
 
+  it("clearing only a search keeps the table instead of waiting for figures nobody asked for", async () => {
+    open();
+    await screen.findByText("Soy Sauce");
+    fireEvent.change(screen.getByPlaceholderText(/Search SKU/), { target: { value: "soy" } });
+    await waitFor(() => expect(screen.queryByText("Vinegar")).toBeNull());
+    fireEvent.click(screen.getAllByRole("button", { name: /Clear/ })[0]);
+    expect(screen.getByText("Vinegar")).toBeTruthy();
+    expect(api.getVarianceReport).toHaveBeenCalledTimes(1);
+  });
+
   it("surfaces a failed load", async () => {
     api.getVarianceReport.mockRejectedValue(new Error("Choose a range of at most 366 days"));
     open();

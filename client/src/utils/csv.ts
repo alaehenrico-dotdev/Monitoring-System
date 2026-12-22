@@ -1,4 +1,5 @@
 import { copyExportToDrive } from "./driveCopy";
+import { saveBlob } from "./saveBlob";
 /**
  * Minimal CSV helpers for the Online/Offline grid export & bulk-correction
  * import (Section 3.1: "Copy/paste of a block of numbers from an external
@@ -13,6 +14,12 @@ export function toCsv(headers: string[], rows: (string | number)[][]): string {
     return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return [headers, ...rows].map((row) => row.map(escape).join(",")).join("\r\n");
+}
+
+/// Text typed by a person, made safe for a file opened in a spreadsheet: a cell starting with = + - @ would run as
+/// a formula, so it gets an apostrophe in front. A plain number ("-5", "+1,250", a lone "-") is left as it is.
+export function safeCell(text: string): string {
+  return /^\s*[=+\-@]/.test(text) && !/^\s*[+-]?[\d.,]*%?\s*$/.test(text) ? `'${text}` : text;
 }
 
 /// Parses CSV text into a 2D array of strings, handling quoted fields
@@ -68,13 +75,6 @@ export function downloadCsv(filename: string, content: string) {
   // Section 8.1) detects the encoding correctly instead of mangling any
   // non-ASCII characters in product/customer names.
   const blob = new Blob(["﻿" + content], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  saveBlob(blob, filename);
   copyExportToDrive(filename, blob);
 }

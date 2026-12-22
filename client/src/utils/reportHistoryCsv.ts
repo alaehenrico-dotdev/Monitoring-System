@@ -1,5 +1,5 @@
 import type { ReportHistoryEntry } from "../api/reportHistory";
-import { toCsv } from "./csv";
+import { safeCell, toCsv } from "./csv";
 import { describe } from "./reportHistoryText";
 
 const SECTION_LABEL: Record<string, string> = { online: "Online", offline: "Offline", all: "Full" };
@@ -10,19 +10,18 @@ const HEADERS = ["Report", "Covers", "Detail", "Category / source", "Section", "
 /// given. Text cells starting with = + - @ are prefixed with an apostrophe so
 /// a stored value can't run as a spreadsheet formula.
 export function reportHistoryCsv(entries: ReportHistoryEntry[]): string {
-  const safe = (v: string) => (/^[=+\-@]/.test(v) ? `'${v}` : v);
   return toCsv(
     HEADERS,
     entries.map((e) => {
       const { title, detail, category } = describe(e);
       return [
         e.type,
-        safe(title),
-        safe(detail),
-        safe(category),
+        safeCell(title),
+        safeCell(detail),
+        safeCell(category),
         e.section ? (SECTION_LABEL[e.section] ?? e.section) : "",
         e.generatedAt,
-        safe(e.generatedBy?.name ?? ""),
+        safeCell(e.generatedBy?.name ?? ""),
       ];
     }),
   );

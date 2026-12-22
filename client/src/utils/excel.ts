@@ -1,4 +1,6 @@
+import { safeCell } from "./csv";
 import { copyExportToDrive } from "./driveCopy";
+import { saveBlob } from "./saveBlob";
 /**
  * Excel export for Total Stocks and Manual Count (Section 4.4/4.5) - a real
  * .xls file Excel opens directly with proper columns/number formatting,
@@ -17,7 +19,7 @@ import { copyExportToDrive } from "./driveCopy";
 /// can't express (e.g. a multi-row grouped header), don't have to
 /// duplicate this.
 function escapeHtml(value: string | number): string {
-  return String(value)
+  return safeCell(String(value))
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
@@ -49,13 +51,6 @@ export function downloadExcel(filename: string, tablesHtml: string, opts: { driv
   // Same UTF-8 BOM as downloadCsv, for the same reason - correct encoding
   // detection for non-ASCII product/customer names.
   const blob = new Blob(["﻿" + html], { type: "application/vnd.ms-excel;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  saveBlob(blob, filename);
   if (opts.driveCopy !== false) copyExportToDrive(filename, blob);
 }

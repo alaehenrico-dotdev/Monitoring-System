@@ -25,7 +25,8 @@ vi.mock("../utils/tablePdf", () => ({ downloadTablePdf: api.downloadTablePdf }))
 vi.mock("../components/PageHeader", () => ({ PageHeader: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 vi.mock("../components/StockGrid", () => ({ StockGrid: () => <div>stock grid</div> }));
 vi.mock("../components/TotalStocksTable", () => ({ TotalStocksTable: () => <div>total table</div> }));
-vi.mock("../context/RealtimeContext", () => ({ useRealtimeVersion: () => 0 }));
+const live = vi.hoisted(() => ({ version: 0 }));
+vi.mock("../context/RealtimeContext", () => ({ useRealtimeVersion: () => live.version }));
 vi.mock("../context/AuthContext", () => ({ useAuth: () => ({ user: { id: 1, role: "SUPERVISOR_ADMIN" } }) }));
 vi.mock("../hooks/useTopProgress", () => ({ useTopProgress: () => ({ track: (fn: () => Promise<unknown>) => fn() }) }));
 const phone = vi.hoisted(() => ({ on: false }));
@@ -53,6 +54,7 @@ let stop = () => {};
 beforeEach(() => {
   vi.clearAllMocks();
   phone.on = false;
+  live.version = 0;
   notices = [];
   stop();
   stop = subscribeNotices((n) => notices.push(n));
@@ -112,6 +114,33 @@ describe("Generate asks first", () => {
     await waitFor(() => expect(api.downloadTablePdf).toHaveBeenCalledTimes(1));
     expect(api.downloadTablePdf).toHaveBeenCalledWith(expect.objectContaining({ filename: expect.stringContaining(DATE) }));
     expect(api.getDailyOut).toHaveBeenCalled();
+  });
+
+  it("a live refresh during it cannot swallow the Drive save or the PDF, and still happens afterwards", async () => {
+    const page = (
+      <MemoryRouter initialEntries={[`/daily-report?date=${DATE}`]}>
+        <DailyReportPage />
+      </MemoryRouter>
+    );
+    const { rerender } = render(page);
+    generate();
+    confirm();
+    await waitFor(() => expect(api.downloadTablePdf).toHaveBeenCalledTimes(1)); // a report is on screen now
+    let answer = (_: DailyReport) => {};
+    api.getDailyReport.mockReturnValueOnce(new Promise((r) => (answer = r)));
+    generate();
+    confirm();
+    live.version = 1;
+    rerender(
+      <MemoryRouter initialEntries={[`/daily-report?date=${DATE}`]}>
+        <DailyReportPage />
+      </MemoryRouter>,
+    );
+    expect(api.getDailyReport).toHaveBeenCalledTimes(2);
+    answer(report());
+    await waitFor(() => expect(api.saveDailyReportToDrive).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(api.downloadTablePdf).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(api.getDailyReport).toHaveBeenCalledTimes(3));
   });
 
   it("says so, rather than claiming a save, when Drive already has exactly this report", async () => {

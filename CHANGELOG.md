@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.11.3 - 2026-12-22
+
+**Upgrading a running server:** run the normal deploy. No migrations and no new settings.
+
+### Fixed
+- Consolidated and Critical Stocks no longer show a slow answer for the old date under the new one.
+- Daily Out and Variance Ledger no longer get stuck loading when the same filter is picked again.
+- Admin Queue and Variance Report open on the business date after midnight.
+- A live update during Generate no longer drops the report's PDF or Drive copy.
+- **CSV import** reads "1,234", lists the cells it could not read, and Undo puts empty cells back as empty.
+
+### Security
+- Text that starts like a formula is made harmless in CSV and Excel exports.
+
 ## 2.11.2 - 2026-12-22
 
 **Upgrading a running server:** run the normal deploy. No migrations and no new settings.

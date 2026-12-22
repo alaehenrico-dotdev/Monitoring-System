@@ -99,12 +99,13 @@ function decodeXml(s: string): string {
 function textOf(xml: string): string {
   const stripped = xml.replace(/<rPh\b[\s\S]*?<\/rPh>/g, "");
   let out = "";
-  for (const m of stripped.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)) out += m[1];
+  for (const m of stripped.matchAll(/<t\b[^>]*?(?:\/>|>([\s\S]*?)<\/t>)/g)) out += m[1] ?? "";
   return decodeXml(out);
 }
 
+/// An empty string may be written as <si/> (and <t/>): it must keep its place, or every later string shifts by one.
 function parseSharedStrings(xml: string): string[] {
-  return [...xml.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)].map((m) => textOf(m[1]));
+  return [...xml.matchAll(/<si\b[^>]*?(?:\/>|>([\s\S]*?)<\/si>)/g)].map((m) => textOf(m[1] ?? ""));
 }
 
 function colIndex(ref: string): number {
@@ -114,9 +115,10 @@ function colIndex(ref: string): number {
 }
 
 /// A numeric cell as the text a person would type: "283.0" -> "283", and float
-/// noise from a formula (0.7000000000000001) is trimmed.
+/// noise from a formula (0.7000000000000001, or 1.1e-13 for a zero) is trimmed.
 function numberText(raw: string): string {
   const n = Number(raw);
+  if (Math.abs(n) < 1e-9 && raw.trim() !== "") return "0";
   return Number.isFinite(n) ? String(parseFloat(n.toPrecision(12))) : raw;
 }
 
